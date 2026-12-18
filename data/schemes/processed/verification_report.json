@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-17T10:10:00+00:00",
+  "policy": "Verified strictly from official .gov.in / .nic.in pages only. Schemes lacking full guideline/rule confirmation remain pending and stay 'needs_verification' in the catalog.",
+  "priority_schemes": [
+    {
+      "id": "hf-csss-cus",
+      "bucket": "Central - Student",
+      "dataset_name": "Pradhan Mantri Uchchatar Shiksha Protsahan (PM-USP) Central Sector Scheme of Scholarship for College and University students",
+      "official_portal": "https://scholarships.gov.in/",
+      "guideline_page": "https://www.education.gov.in/scholarships-education-loan-0",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "Official MoE page and NSP portal (HTTP 200) confirmed active; detailed rule-by-rule income/percentage PDF extraction left pending."
+    },
+    {
+      "id": "hf-nmmss",
+      "bucket": "Central - Student",
+      "dataset_name": "National Means-cum-Merit Scholarship Scheme",
+      "official_portal": "https://scholarships.gov.in/",
+      "guideline_page": "https://www.education.gov.in/scholarships-education-loan-4",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "Official MoE page and NSP portal (HTTP 200) confirmed active; detailed guideline PDF verification left pending."
+    },
+    {
+      "id": "hf-psgs-deg",
+      "bucket": "Central - Student",
+      "dataset_name": "Pragati Scholarship Scheme For Girl Students (Technical Degree)",
+      "official_portal": "https://scholarships.gov.in/",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "Hosted on National Scholarship Portal (scholarships.gov.in, HTTP 200); AICTE guideline PDF is on .org so full rule verification left pending."
+    },
+    {
+      "id": "hf-pm-kisan",
+      "bucket": "Central - Farmer",
+      "dataset_name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+      "official_portal": "https://pmkisan.gov.in/",
+      "portal_http_status": null,
+      "status": "pending",
+      "notes": "Direct TLS check to pmkisan.gov.in failed local issuer SSL verification; left pending until verified directly."
+    },
+    {
+      "id": "hf-pmfby",
+      "bucket": "Central - Farmer",
+      "dataset_name": "Pradhan Mantri Fasal Bima Yojna (PMFBY)",
+      "official_portal": "https://pmfby.gov.in/",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "Official portal pmfby.gov.in confirmed live (HTTP 200, 'Pradhan Mantri Fasal Bima Yojana - Crop Insurance'); detailed operational guideline verification left pending."
+    },
+    {
+      "id": "hf-kcc",
+      "bucket": "Central - Farmer",
+      "dataset_name": "Kisan Credit Card",
+      "official_portal": "https://pmkisan.gov.in/",
+      "status": "pending",
+      "notes": "Referenced via pib.gov.in and fasalrin.gov.in in .gov.in search results; detailed RBI/MoA&FW guideline verification left pending."
+    },
+    {
+      "id": "hf-bse-g",
+      "bucket": "Andhra Pradesh - Student",
+      "dataset_name": "Bharati Scheme for Education - Graduation",
+      "official_portal": null,
+      "status": "pending",
+      "notes": "Present in Dataset 2, but current active status could not be confirmed on an official .gov.in/.nic.in page; left pending."
+    },
+    {
+      "id": "hf-pscbocw",
+      "bucket": "Andhra Pradesh - Student",
+      "dataset_name": "Providing Scholarships to Children of BOC Workers",
+      "official_portal": "https://labour.ap.gov.in/",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "AP Labour Department portal confirmed live (HTTP 200); scheme-specific AP BOCWWB notification/rules left pending."
+    },
+    {
+      "id": null,
+      "bucket": "Andhra Pradesh - Student",
+      "dataset_name": "AP Post-Matric Scholarships (JnanaBhumi)",
+      "official_portal": "https://jnanabhumi.ap.gov.in/",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "Not in Dataset 2. Official AP JnanaBhumi portal confirmed live (HTTP 200); current RTF/MTF scheme rules and GO verification left pending."
+    },
+    {
+      "id": null,
+      "bucket": "Andhra Pradesh - Farmer",
+      "dataset_name": "Annadata Sukhibhava - PM KISAN",
+      "official_portal": "https://annadathasukhibhava.ap.gov.in/",
+      "portal_http_status": 200,
+      "status": "portal_confirmed_rules_pending",
+      "notes": "Not in Dataset 2. Official portal confirmed live (HTTP 200, title 'ANNADATHA SUKHIBHAVA - PM KISAN'), confirming current AP farmer scheme name; detailed GO/eligibility rules left pending."
+    }
+  ]
+}

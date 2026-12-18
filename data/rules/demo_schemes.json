@@ -1,0 +1,539 @@
+[
+  {
+    "id": "demo-student",
+    "demo": true,
+    "level": "State",
+    "state": "Andhra Pradesh",
+    "category": "education",
+    "name": "DEMO Student Scholarship Support",
+    "name_te": "డెమో విద్యార్థి స్కాలర్‌షిప్ సహాయం",
+    "summary": "Sample fee support for students from low-income families.",
+    "summary_te": "తక్కువ ఆదాయ కుటుంబాల విద్యార్థులకు నమూనా ఫీజు సహాయం.",
+    "benefit": "Sample tuition fee assistance.",
+    "benefit_te": "నమూనా ట్యూషన్ ఫీజు సహాయం.",
+    "official_url": null,
+    "source_document": "demo-student.pdf",
+    "rules": [
+      {
+        "id": "demo-student-r1",
+        "scheme_id": "demo-student",
+        "field": "occupation",
+        "operator": "eq",
+        "value": "student",
+        "condition": "Applicant is a student",
+        "condition_te": "దరఖాస్తుదారు విద్యార్థి",
+        "source_document": "demo-student.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-student-r2",
+        "scheme_id": "demo-student",
+        "field": "age",
+        "operator": "between",
+        "value": [
+          16,
+          30
+        ],
+        "condition": "Age between 16 and 30",
+        "condition_te": "వయస్సు 16 నుండి 30 మధ్య",
+        "source_document": "demo-student.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-student-r3",
+        "scheme_id": "demo-student",
+        "field": "annual_income",
+        "operator": "lte",
+        "value": 250000,
+        "condition": "Family income up to Rs 2,50,000 (sample limit)",
+        "condition_te": "కుటుంబ ఆదాయం రూ. 2,50,000 లోపు (నమూనా పరిమితి)",
+        "source_document": "demo-student.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-student-r9",
+        "scheme_id": "demo-student",
+        "field": "state",
+        "operator": "eq",
+        "value": "Andhra Pradesh",
+        "condition": "Resident of Andhra Pradesh",
+        "condition_te": "ఆంధ్రప్రదేశ్ నివాసి",
+        "source_document": "demo-student.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      }
+    ],
+    "documents": [
+      {
+        "id": "identity",
+        "name": "Identity proof",
+        "name_te": "గుర్తింపు రుజువు"
+      },
+      {
+        "id": "income",
+        "name": "Income certificate",
+        "name_te": "ఆదాయ ధృవీకరణ పత్రం"
+      },
+      {
+        "id": "residence",
+        "name": "Residence certificate",
+        "name_te": "నివాస ధృవీకరణ పత్రం"
+      },
+      {
+        "id": "study",
+        "name": "Study certificate",
+        "name_te": "చదువు ధృవీకరణ పత్రం"
+      },
+      {
+        "id": "bank",
+        "name": "Bank passbook (first page)",
+        "name_te": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Check eligibility",
+        "title_te": "అర్హతను తనిఖీ చేయండి",
+        "detail": "Confirm every condition in the official guideline.",
+        "detail_te": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+      },
+      {
+        "title": "Collect documents",
+        "title_te": "పత్రాలు సేకరించండి",
+        "detail": "Keep clear copies of each item in the checklist.",
+        "detail_te": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+      },
+      {
+        "title": "Submit application",
+        "title_te": "దరఖాస్తు సమర్పించండి",
+        "detail": "DEMO step: use the official portal or service centre of the real scheme.",
+        "detail_te": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+      },
+      {
+        "title": "Keep the receipt",
+        "title_te": "రసీదు భద్రపరచండి",
+        "detail": "Note the acknowledgement number for follow-up.",
+        "detail_te": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+      }
+    ],
+    "pages": [
+      {
+        "page": 1,
+        "text": "DEMO sample. DEMO Student Scholarship Support. Sample fee support for students from low-income families. Benefit: Sample tuition fee assistance. Keywords: student scholarship college education fee. డెమో విద్యార్థి స్కాలర్‌షిప్ సహాయం. తక్కువ ఆదాయ కుటుంబాల విద్యార్థులకు నమూనా ఫీజు సహాయం."
+      },
+      {
+        "page": 2,
+        "text": "DEMO sample. Eligibility for DEMO Student Scholarship Support: Applicant is a student; Age between 16 and 30; Family income up to Rs 2,50,000 (sample limit); Resident of Andhra Pradesh. Documents: Identity proof, Income certificate, Residence certificate, Study certificate, Bank passbook (first page)."
+      }
+    ]
+  },
+  {
+    "id": "demo-farmer",
+    "demo": true,
+    "level": "State",
+    "state": "Andhra Pradesh",
+    "category": "agriculture",
+    "name": "DEMO Farmer Input Assistance",
+    "name_te": "డెమో రైతు పెట్టుబడి సహాయం",
+    "summary": "Sample seasonal support for farmers.",
+    "summary_te": "రైతులకు నమూనా సీజన్ సహాయం.",
+    "benefit": "Sample input cost support.",
+    "benefit_te": "నమూనా పెట్టుబడి ఖర్చు సహాయం.",
+    "official_url": null,
+    "source_document": "demo-farmer.pdf",
+    "rules": [
+      {
+        "id": "demo-farmer-r1",
+        "scheme_id": "demo-farmer",
+        "field": "occupation",
+        "operator": "eq",
+        "value": "farmer",
+        "condition": "Applicant is a farmer",
+        "condition_te": "దరఖాస్తుదారు రైతు",
+        "source_document": "demo-farmer.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-farmer-r2",
+        "scheme_id": "demo-farmer",
+        "field": "age",
+        "operator": "gte",
+        "value": 18,
+        "condition": "Age 18 or above",
+        "condition_te": "వయస్సు 18 లేదా ఎక్కువ",
+        "source_document": "demo-farmer.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-farmer-r9",
+        "scheme_id": "demo-farmer",
+        "field": "state",
+        "operator": "eq",
+        "value": "Andhra Pradesh",
+        "condition": "Resident of Andhra Pradesh",
+        "condition_te": "ఆంధ్రప్రదేశ్ నివాసి",
+        "source_document": "demo-farmer.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      }
+    ],
+    "documents": [
+      {
+        "id": "identity",
+        "name": "Identity proof",
+        "name_te": "గుర్తింపు రుజువు"
+      },
+      {
+        "id": "land",
+        "name": "Land ownership record",
+        "name_te": "భూమి యాజమాన్య రికార్డు"
+      },
+      {
+        "id": "residence",
+        "name": "Residence certificate",
+        "name_te": "నివాస ధృవీకరణ పత్రం"
+      },
+      {
+        "id": "bank",
+        "name": "Bank passbook (first page)",
+        "name_te": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Check eligibility",
+        "title_te": "అర్హతను తనిఖీ చేయండి",
+        "detail": "Confirm every condition in the official guideline.",
+        "detail_te": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+      },
+      {
+        "title": "Collect documents",
+        "title_te": "పత్రాలు సేకరించండి",
+        "detail": "Keep clear copies of each item in the checklist.",
+        "detail_te": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+      },
+      {
+        "title": "Submit application",
+        "title_te": "దరఖాస్తు సమర్పించండి",
+        "detail": "DEMO step: use the official portal or service centre of the real scheme.",
+        "detail_te": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+      },
+      {
+        "title": "Keep the receipt",
+        "title_te": "రసీదు భద్రపరచండి",
+        "detail": "Note the acknowledgement number for follow-up.",
+        "detail_te": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+      }
+    ],
+    "pages": [
+      {
+        "page": 1,
+        "text": "DEMO sample. DEMO Farmer Input Assistance. Sample seasonal support for farmers. Benefit: Sample input cost support. Keywords: farmer crop agriculture farming. డెమో రైతు పెట్టుబడి సహాయం. రైతులకు నమూనా సీజన్ సహాయం."
+      },
+      {
+        "page": 2,
+        "text": "DEMO sample. Eligibility for DEMO Farmer Input Assistance: Applicant is a farmer; Age 18 or above; Resident of Andhra Pradesh. Documents: Identity proof, Land ownership record, Residence certificate, Bank passbook (first page)."
+      }
+    ]
+  },
+  {
+    "id": "demo-pension",
+    "demo": true,
+    "level": "Central",
+    "state": "All India",
+    "category": "pension",
+    "name": "DEMO Senior Citizen Pension",
+    "name_te": "డెమో వృద్ధాప్య పెన్షన్",
+    "summary": "Sample monthly pension for senior citizens.",
+    "summary_te": "వృద్ధులకు నమూనా నెలవారీ పెన్షన్.",
+    "benefit": "Sample monthly pension.",
+    "benefit_te": "నమూనా నెలవారీ పెన్షన్.",
+    "official_url": null,
+    "source_document": "demo-pension.pdf",
+    "rules": [
+      {
+        "id": "demo-pension-r1",
+        "scheme_id": "demo-pension",
+        "field": "age",
+        "operator": "gte",
+        "value": 60,
+        "condition": "Age 60 or above",
+        "condition_te": "వయస్సు 60 లేదా ఎక్కువ",
+        "source_document": "demo-pension.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-pension-r2",
+        "scheme_id": "demo-pension",
+        "field": "annual_income",
+        "operator": "lte",
+        "value": 200000,
+        "condition": "Family income up to Rs 2,00,000 (sample limit)",
+        "condition_te": "కుటుంబ ఆదాయం రూ. 2,00,000 లోపు (నమూనా పరిమితి)",
+        "source_document": "demo-pension.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      }
+    ],
+    "documents": [
+      {
+        "id": "identity",
+        "name": "Identity proof",
+        "name_te": "గుర్తింపు రుజువు"
+      },
+      {
+        "id": "age",
+        "name": "Age proof",
+        "name_te": "వయస్సు రుజువు"
+      },
+      {
+        "id": "income",
+        "name": "Income certificate",
+        "name_te": "ఆదాయ ధృవీకరణ పత్రం"
+      },
+      {
+        "id": "bank",
+        "name": "Bank passbook (first page)",
+        "name_te": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Check eligibility",
+        "title_te": "అర్హతను తనిఖీ చేయండి",
+        "detail": "Confirm every condition in the official guideline.",
+        "detail_te": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+      },
+      {
+        "title": "Collect documents",
+        "title_te": "పత్రాలు సేకరించండి",
+        "detail": "Keep clear copies of each item in the checklist.",
+        "detail_te": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+      },
+      {
+        "title": "Submit application",
+        "title_te": "దరఖాస్తు సమర్పించండి",
+        "detail": "DEMO step: use the official portal or service centre of the real scheme.",
+        "detail_te": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+      },
+      {
+        "title": "Keep the receipt",
+        "title_te": "రసీదు భద్రపరచండి",
+        "detail": "Note the acknowledgement number for follow-up.",
+        "detail_te": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+      }
+    ],
+    "pages": [
+      {
+        "page": 1,
+        "text": "DEMO sample. DEMO Senior Citizen Pension. Sample monthly pension for senior citizens. Benefit: Sample monthly pension. Keywords: pension old age senior elderly. డెమో వృద్ధాప్య పెన్షన్. వృద్ధులకు నమూనా నెలవారీ పెన్షన్."
+      },
+      {
+        "page": 2,
+        "text": "DEMO sample. Eligibility for DEMO Senior Citizen Pension: Age 60 or above; Family income up to Rs 2,00,000 (sample limit). Documents: Identity proof, Age proof, Income certificate, Bank passbook (first page)."
+      }
+    ]
+  },
+  {
+    "id": "demo-business",
+    "demo": true,
+    "level": "Central",
+    "state": "All India",
+    "category": "business",
+    "name": "DEMO Women Enterprise Loan Support",
+    "name_te": "డెమో మహిళా వ్యాపార రుణ సహాయం",
+    "summary": "Sample loan support for women starting a business.",
+    "summary_te": "వ్యాపారం ప్రారంభించే మహిళలకు నమూనా రుణ సహాయం.",
+    "benefit": "Sample interest support on a business loan.",
+    "benefit_te": "వ్యాపార రుణంపై నమూనా వడ్డీ సహాయం.",
+    "official_url": null,
+    "source_document": "demo-business.pdf",
+    "rules": [
+      {
+        "id": "demo-business-r1",
+        "scheme_id": "demo-business",
+        "field": "gender",
+        "operator": "eq",
+        "value": "female",
+        "condition": "Applicant is a woman",
+        "condition_te": "దరఖాస్తుదారు మహిళ",
+        "source_document": "demo-business.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-business-r2",
+        "scheme_id": "demo-business",
+        "field": "age",
+        "operator": "between",
+        "value": [
+          18,
+          55
+        ],
+        "condition": "Age between 18 and 55",
+        "condition_te": "వయస్సు 18 నుండి 55 మధ్య",
+        "source_document": "demo-business.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      }
+    ],
+    "documents": [
+      {
+        "id": "identity",
+        "name": "Identity proof",
+        "name_te": "గుర్తింపు రుజువు"
+      },
+      {
+        "id": "age",
+        "name": "Age proof",
+        "name_te": "వయస్సు రుజువు"
+      },
+      {
+        "id": "bank",
+        "name": "Bank passbook (first page)",
+        "name_te": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+      },
+      {
+        "id": "residence",
+        "name": "Residence certificate",
+        "name_te": "నివాస ధృవీకరణ పత్రం"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Check eligibility",
+        "title_te": "అర్హతను తనిఖీ చేయండి",
+        "detail": "Confirm every condition in the official guideline.",
+        "detail_te": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+      },
+      {
+        "title": "Collect documents",
+        "title_te": "పత్రాలు సేకరించండి",
+        "detail": "Keep clear copies of each item in the checklist.",
+        "detail_te": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+      },
+      {
+        "title": "Submit application",
+        "title_te": "దరఖాస్తు సమర్పించండి",
+        "detail": "DEMO step: use the official portal or service centre of the real scheme.",
+        "detail_te": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+      },
+      {
+        "title": "Keep the receipt",
+        "title_te": "రసీదు భద్రపరచండి",
+        "detail": "Note the acknowledgement number for follow-up.",
+        "detail_te": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+      }
+    ],
+    "pages": [
+      {
+        "page": 1,
+        "text": "DEMO sample. DEMO Women Enterprise Loan Support. Sample loan support for women starting a business. Benefit: Sample interest support on a business loan. Keywords: women business loan entrepreneur self employment. డెమో మహిళా వ్యాపార రుణ సహాయం. వ్యాపారం ప్రారంభించే మహిళలకు నమూనా రుణ సహాయం."
+      },
+      {
+        "page": 2,
+        "text": "DEMO sample. Eligibility for DEMO Women Enterprise Loan Support: Applicant is a woman; Age between 18 and 55. Documents: Identity proof, Age proof, Bank passbook (first page), Residence certificate."
+      }
+    ]
+  },
+  {
+    "id": "demo-health",
+    "demo": true,
+    "level": "State",
+    "state": "Andhra Pradesh",
+    "category": "health",
+    "name": "DEMO Family Health Cover",
+    "name_te": "డెమో కుటుంబ ఆరోగ్య రక్షణ",
+    "summary": "Sample hospital treatment cover for low-income families.",
+    "summary_te": "తక్కువ ఆదాయ కుటుంబాలకు నమూనా ఆసుపత్రి చికిత్స రక్షణ.",
+    "benefit": "Sample cashless treatment cover.",
+    "benefit_te": "నమూనా నగదు రహిత చికిత్స రక్షణ.",
+    "official_url": null,
+    "source_document": "demo-health.pdf",
+    "rules": [
+      {
+        "id": "demo-health-r1",
+        "scheme_id": "demo-health",
+        "field": "annual_income",
+        "operator": "lte",
+        "value": 500000,
+        "condition": "Family income up to Rs 5,00,000 (sample limit)",
+        "condition_te": "కుటుంబ ఆదాయం రూ. 5,00,000 లోపు (నమూనా పరిమితి)",
+        "source_document": "demo-health.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      },
+      {
+        "id": "demo-health-r9",
+        "scheme_id": "demo-health",
+        "field": "state",
+        "operator": "eq",
+        "value": "Andhra Pradesh",
+        "condition": "Resident of Andhra Pradesh",
+        "condition_te": "ఆంధ్రప్రదేశ్ నివాసి",
+        "source_document": "demo-health.pdf",
+        "source_page": 2,
+        "verification": "demo"
+      }
+    ],
+    "documents": [
+      {
+        "id": "identity",
+        "name": "Identity proof",
+        "name_te": "గుర్తింపు రుజువు"
+      },
+      {
+        "id": "income",
+        "name": "Income certificate",
+        "name_te": "ఆదాయ ధృవీకరణ పత్రం"
+      },
+      {
+        "id": "residence",
+        "name": "Residence certificate",
+        "name_te": "నివాస ధృవీకరణ పత్రం"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Check eligibility",
+        "title_te": "అర్హతను తనిఖీ చేయండి",
+        "detail": "Confirm every condition in the official guideline.",
+        "detail_te": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+      },
+      {
+        "title": "Collect documents",
+        "title_te": "పత్రాలు సేకరించండి",
+        "detail": "Keep clear copies of each item in the checklist.",
+        "detail_te": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+      },
+      {
+        "title": "Submit application",
+        "title_te": "దరఖాస్తు సమర్పించండి",
+        "detail": "DEMO step: use the official portal or service centre of the real scheme.",
+        "detail_te": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+      },
+      {
+        "title": "Keep the receipt",
+        "title_te": "రసీదు భద్రపరచండి",
+        "detail": "Note the acknowledgement number for follow-up.",
+        "detail_te": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+      }
+    ],
+    "pages": [
+      {
+        "page": 1,
+        "text": "DEMO sample. DEMO Family Health Cover. Sample hospital treatment cover for low-income families. Benefit: Sample cashless treatment cover. Keywords: health hospital medical treatment insurance. డెమో కుటుంబ ఆరోగ్య రక్షణ. తక్కువ ఆదాయ కుటుంబాలకు నమూనా ఆసుపత్రి చికిత్స రక్షణ."
+      },
+      {
+        "page": 2,
+        "text": "DEMO sample. Eligibility for DEMO Family Health Cover: Family income up to Rs 5,00,000 (sample limit); Resident of Andhra Pradesh. Documents: Identity proof, Income certificate, Residence certificate."
+      }
+    ]
+  }
+]

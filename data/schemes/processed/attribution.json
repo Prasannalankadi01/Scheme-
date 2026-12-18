@@ -1,0 +1,48 @@
+{
+  "dataset_name": "Indian Government Schemes 2025 (Dataset card title: Indian Government Schemes Dataset 2026)",
+  "repository_url": "https://huggingface.co/datasets/smartduketech/indian-government-schemes-2025",
+  "maintainer": "SmartDuke Technologies (schemefit.com)",
+  "original_portal": "https://www.myscheme.gov.in (Digital India Corporation, MeitY, Government of India)",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "license_verification_note": "Declared as cc-by-4.0 in Hugging Face dataset metadata (cardData) and README.md; no standalone LICENSE file exists in the repository.",
+  "required_attribution_text": "Scheme catalog data sourced from Indian Government Schemes 2025 by SmartDuke Technologies (schemefit.com), originally compiled from myscheme.gov.in, licensed under CC BY 4.0.",
+  "modifications_made": "Normalized fields to JanSahayak AI schema, distinguished Central/State/Union Territory levels, preserved source provenance, and enforced 'needs_verification' status with rules=[].",
+  "imported_at": "2026-12-17T09:55:18.592598+00:00",
+  "source_verification": {
+    "dataset_id": "smartduketech/indian-government-schemes-2025",
+    "created_at": "2026-07-06T11:29:39.000Z",
+    "last_modified": "2026-07-06T12:09:35.000Z",
+    "card_license": "cc-by-4.0",
+    "siblings": [
+      ".gitattributes",
+      "README.md",
+      "Schemes.csv"
+    ],
+    "raw_file": "data/schemes/raw/huggingface_schemes.csv",
+    "file_bytes": 16756246,
+    "sha256": "31605736a693fb638cbb722d8a36f95ee46ddd13ce7ecc970a401ee4c3fd739e"
+  },
+  "record_counts": {
+    "total": 4693,
+    "by_level": {
+      "Union Territory": 472,
+      "Central": 684,
+      "State": 3537
+    },
+    "by_category": {
+      "agriculture": 850,
+      "education": 1149,
+      "social_welfare": 584,
+      "business": 682,
+      "women_child": 191,
+      "health": 278,
+      "other": 275,
+      "pension": 251,
+      "skills_employment": 244,
+      "housing": 113,
+      "banking_finance": 76
+    },
+    "andhra_pradesh": 50
+  }
+}

@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy: #0b1736;
+  --color-ink: #0b2a5b;
+  --color-paper: #fffdf8;
+  --color-saffron: #ff9933;
+  --color-india-green: #138808;
+  --color-emerald-brand: #10a37f;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-paper text-slate-900 antialiased dark:bg-navy dark:text-slate-100;
+  font-family: Inter, "Segoe UI", "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari",
+    "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Bengali",
+    "Noto Sans Gujarati", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Sans Arabic",
+    "Nirmala UI", system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+@layer base {
+
+  h1,
+  h2,
+  h3 {
+    @apply text-ink dark:text-white;
+  }
+}
+
+/* Saffron text is too light on white, so use a deeper orange in light mode */
+.text-saffron {
+  color: #b85c00;
+}
+
+.dark .text-saffron {
+  color: var(--color-saffron);
+}
+
+@utility btn {
+  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
+}
+
+@layer components {
+
+  /* Cards: clean white portal-style panels in light, soft glass in dark */
+  .glass {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-md shadow-slate-900/5 dark:border-white/10 dark:bg-white/5 dark:shadow-black/30 dark:backdrop-blur-xl;
+  }
+
+  .btn-primary {
+    @apply btn bg-saffron text-navy shadow-md shadow-saffron/30 hover:brightness-105;
+  }
+
+  .btn-green {
+    @apply btn bg-india-green text-white shadow-md shadow-india-green/25 hover:brightness-110;
+  }
+
+  .btn-ghost {
+    @apply btn border border-slate-300 bg-white text-ink hover:border-saffron hover:bg-saffron/10 dark:border-white/20 dark:bg-transparent dark:text-slate-100;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-saffron dark:border-white/15 dark:bg-navy dark:text-slate-100;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-saffron);
+  outline-offset: 2px;
+}
+
+/* Tricolor strip (saffron / white / green) */
+.tricolor {
+  background: linear-gradient(90deg, #ff9933 0 33.34%, #e8eef7 33.34% 66.67%, #138808 66.67% 100%);
+}
+
+.dark .tricolor {
+  background: linear-gradient(90deg, #ff9933 0 33.34%, #ffffff 33.34% 66.67%, #138808 66.67% 100%);
+}
+
+/* Hero glow: subtle in light mode, richer in dark mode */
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  mask-image: radial-gradient(closest-side, black 45%, transparent);
+}
+
+.aurora span {
+  position: absolute;
+  width: 45vmax;
+  height: 45vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.14;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+
+.dark .aurora span {
+  opacity: 0.28;
+}
+
+.aurora span:nth-child(1) {
+  background: #ff9933;
+  top: -20vmax;
+  left: -10vmax;
+}
+
+.aurora span:nth-child(2) {
+  background: #138808;
+  top: 5vmax;
+  right: -15vmax;
+  animation-delay: -6s;
+}
+
+.aurora span:nth-child(3) {
+  background: #3b5bdb;
+  bottom: -25vmax;
+  left: 25%;
+  animation-delay: -12s;
+}
+
+@keyframes drift {
+  to {
+    transform: translate(8vmax, 6vmax) scale(1.2);
+  }
+}
+
+.flow {
+  stroke-dasharray: 6 6;
+  animation: flow 0.6s linear infinite;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+.skeleton {
+  @apply animate-pulse rounded-xl bg-slate-200 dark:bg-white/10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .aurora span,
+  .flow,
+  .skeleton {
+    animation: none;
+  }
+
+  .btn-primary:hover,
+  .btn-green:hover,
+  .btn-ghost:hover {
+    translate: none;
+  }
+}
