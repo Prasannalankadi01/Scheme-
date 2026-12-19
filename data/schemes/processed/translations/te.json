@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "language": "te",
+  "schemes": {
+    "demo-student": {
+      "status": "verified",
+      "source_hash": "53940442254b8cbf2b2af2f6dc6117320a678a31c093b9f5e473c55339e0f654",
+      "approved_fields": {
+        "fields": {
+          "name": "డెమో విద్యార్థి స్కాలర్‌షిప్ సహాయం",
+          "summary": "తక్కువ ఆదాయ కుటుంబాల విద్యార్థులకు నమూనా ఫీజు సహాయం.",
+          "description": "",
+          "benefit": "నమూనా ట్యూషన్ ఫీజు సహాయం.",
+          "benefits_full": "",
+          "eligibility_text": "",
+          "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "income": "ఆదాయ ధృవీకరణ పత్రం",
+            "residence": "నివాస ధృవీకరణ పత్రం",
+            "study": "చదువు ధృవీకరణ పత్రం",
+            "bank": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+          },
+          "steps": [
+            {
+              "title": "అర్హతను తనిఖీ చేయండి",
+              "detail": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+            },
+            {
+              "title": "పత్రాలు సేకరించండి",
+              "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+            },
+            {
+              "title": "దరఖాస్తు సమర్పించండి",
+              "detail": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+            },
+            {
+              "title": "రసీదు భద్రపరచండి",
+              "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+            }
+          ],
+          "rules": {
+            "demo-student-r1": "దరఖాస్తుదారు విద్యార్థి",
+            "demo-student-r2": "వయస్సు 16 నుండి 30 మధ్య",
+            "demo-student-r3": "కుటుంబ ఆదాయం రూ. 2,50,000 లోపు (నమూనా పరిమితి)",
+            "demo-student-r9": "ఆంధ్రప్రదేశ్ నివాసి"
+          }
+        },
+        "approved_source_hash": "53940442254b8cbf2b2af2f6dc6117320a678a31c093b9f5e473c55339e0f654",
+        "approved_by": "seeded_from_demo",
+        "approved_at": "2026-12-19T05:17:42.809276+00:00",
+        "reviewer_note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+      },
+      "pending_candidate": null,
+      "validation_warnings": [],
+      "audit_log": [
+        {
+          "action": "seeded_from_demo",
+          "by": "seeded_from_demo",
+          "at": "2026-12-19T05:17:42.809276+00:00",
+          "note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+        }
+      ]
+    },
+    "demo-farmer": {
+      "status": "verified",
+      "source_hash": "0e4df5b571bfec68fe1a7b460e3648cf445dd7d6d8f56ad1282521a227d7a1e6",
+      "approved_fields": {
+        "fields": {
+          "name": "డెమో రైతు పెట్టుబడి సహాయం",
+          "summary": "రైతులకు నమూనా సీజన్ సహాయం.",
+          "description": "",
+          "benefit": "నమూనా పెట్టుబడి ఖర్చు సహాయం.",
+          "benefits_full": "",
+          "eligibility_text": "",
+          "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "land": "భూమి యాజమాన్య రికార్డు",
+            "residence": "నివాస ధృవీకరణ పత్రం",
+            "bank": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+          },
+          "steps": [
+            {
+              "title": "అర్హతను తనిఖీ చేయండి",
+              "detail": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+            },
+            {
+              "title": "పత్రాలు సేకరించండి",
+              "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+            },
+            {
+              "title": "దరఖాస్తు సమర్పించండి",
+              "detail": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+            },
+            {
+              "title": "రసీదు భద్రపరచండి",
+              "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+            }
+          ],
+          "rules": {
+            "demo-farmer-r1": "దరఖాస్తుదారు రైతు",
+            "demo-farmer-r2": "వయస్సు 18 లేదా ఎక్కువ",
+            "demo-farmer-r9": "ఆంధ్రప్రదేశ్ నివాసి"
+          }
+        },
+        "approved_source_hash": "0e4df5b571bfec68fe1a7b460e3648cf445dd7d6d8f56ad1282521a227d7a1e6",
+        "approved_by": "seeded_from_demo",
+        "approved_at": "2026-12-19T05:17:42.809276+00:00",
+        "reviewer_note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+      },
+      "pending_candidate": null,
+      "validation_warnings": [],
+      "audit_log": [
+        {
+          "action": "seeded_from_demo",
+          "by": "seeded_from_demo",
+          "at": "2026-12-19T05:17:42.809276+00:00",
+          "note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+        }
+      ]
+    },
+    "demo-pension": {
+      "status": "verified",
+      "source_hash": "e5d837be494b3dbbb3d683d67d5234d54240ea7c79fa5a27c9366cd0077a94f0",
+      "approved_fields": {
+        "fields": {
+          "name": "డెమో వృద్ధాప్య పెన్షన్",
+          "summary": "వృద్ధులకు నమూనా నెలవారీ పెన్షన్.",
+          "description": "",
+          "benefit": "నమూనా నెలవారీ పెన్షన్.",
+          "benefits_full": "",
+          "eligibility_text": "",
+          "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "age": "వయస్సు రుజువు",
+            "income": "ఆదాయ ధృవీకరణ పత్రం",
+            "bank": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)"
+          },
+          "steps": [
+            {
+              "title": "అర్హతను తనిఖీ చేయండి",
+              "detail": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+            },
+            {
+              "title": "పత్రాలు సేకరించండి",
+              "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+            },
+            {
+              "title": "దరఖాస్తు సమర్పించండి",
+              "detail": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+            },
+            {
+              "title": "రసీదు భద్రపరచండి",
+              "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+            }
+          ],
+          "rules": {
+            "demo-pension-r1": "వయస్సు 60 లేదా ఎక్కువ",
+            "demo-pension-r2": "కుటుంబ ఆదాయం రూ. 2,00,000 లోపు (నమూనా పరిమితి)"
+          }
+        },
+        "approved_source_hash": "e5d837be494b3dbbb3d683d67d5234d54240ea7c79fa5a27c9366cd0077a94f0",
+        "approved_by": "seeded_from_demo",
+        "approved_at": "2026-12-19T05:17:42.809276+00:00",
+        "reviewer_note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+      },
+      "pending_candidate": null,
+      "validation_warnings": [],
+      "audit_log": [
+        {
+          "action": "seeded_from_demo",
+          "by": "seeded_from_demo",
+          "at": "2026-12-19T05:17:42.809276+00:00",
+          "note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+        }
+      ]
+    },
+    "demo-business": {
+      "status": "verified",
+      "source_hash": "4c8d5109be1645b1896719085c42010436f59cf1de211118a2cabca13b1ac3e9",
+      "approved_fields": {
+        "fields": {
+          "name": "డెమో మహిళా వ్యాపార రుణ సహాయం",
+          "summary": "వ్యాపారం ప్రారంభించే మహిళలకు నమూనా రుణ సహాయం.",
+          "description": "",
+          "benefit": "వ్యాపార రుణంపై నమూనా వడ్డీ సహాయం.",
+          "benefits_full": "",
+          "eligibility_text": "",
+          "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "age": "వయస్సు రుజువు",
+            "bank": "బ్యాంక్ పాస్‌బుక్ (మొదటి పేజీ)",
+            "residence": "నివాస ధృవీకరణ పత్రం"
+          },
+          "steps": [
+            {
+              "title": "అర్హతను తనిఖీ చేయండి",
+              "detail": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+            },
+            {
+              "title": "పత్రాలు సేకరించండి",
+              "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+            },
+            {
+              "title": "దరఖాస్తు సమర్పించండి",
+              "detail": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+            },
+            {
+              "title": "రసీదు భద్రపరచండి",
+              "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+            }
+          ],
+          "rules": {
+            "demo-business-r1": "దరఖాస్తుదారు మహిళ",
+            "demo-business-r2": "వయస్సు 18 నుండి 55 మధ్య"
+          }
+        },
+        "approved_source_hash": "4c8d5109be1645b1896719085c42010436f59cf1de211118a2cabca13b1ac3e9",
+        "approved_by": "seeded_from_demo",
+        "approved_at": "2026-12-19T05:17:42.809276+00:00",
+        "reviewer_note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+      },
+      "pending_candidate": null,
+      "validation_warnings": [],
+      "audit_log": [
+        {
+          "action": "seeded_from_demo",
+          "by": "seeded_from_demo",
+          "at": "2026-12-19T05:17:42.809276+00:00",
+          "note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+        }
+      ]
+    },
+    "demo-health": {
+      "status": "verified",
+      "source_hash": "d9972a472a2940701d54b2659614f952872485957041e2e5acccfec44820a3b6",
+      "approved_fields": {
+        "fields": {
+          "name": "డెమో కుటుంబ ఆరోగ్య రక్షణ",
+          "summary": "తక్కువ ఆదాయ కుటుంబాలకు నమూనా ఆసుపత్రి చికిత్స రక్షణ.",
+          "description": "",
+          "benefit": "నమూనా నగదు రహిత చికిత్స రక్షణ.",
+          "benefits_full": "",
+          "eligibility_text": "",
+          "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "income": "ఆదాయ ధృవీకరణ పత్రం",
+            "residence": "నివాస ధృవీకరణ పత్రం"
+          },
+          "steps": [
+            {
+              "title": "అర్హతను తనిఖీ చేయండి",
+              "detail": "అధికారిక మార్గదర్శకంలో ప్రతి షరతును నిర్ధారించుకోండి."
+            },
+            {
+              "title": "పత్రాలు సేకరించండి",
+              "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన ప్రతులు ఉంచుకోండి."
+            },
+            {
+              "title": "దరఖాస్తు సమర్పించండి",
+              "detail": "డెమో దశ: నిజమైన పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."
+            },
+            {
+              "title": "రసీదు భద్రపరచండి",
+              "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను రాసుకోండి."
+            }
+          ],
+          "rules": {
+            "demo-health-r1": "కుటుంబ ఆదాయం రూ. 5,00,000 లోపు (నమూనా పరిమితి)",
+            "demo-health-r9": "ఆంధ్రప్రదేశ్ నివాసి"
+          }
+        },
+        "approved_source_hash": "d9972a472a2940701d54b2659614f952872485957041e2e5acccfec44820a3b6",
+        "approved_by": "seeded_from_demo",
+        "approved_at": "2026-12-19T05:17:42.809276+00:00",
+        "reviewer_note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+      },
+      "pending_candidate": null,
+      "validation_warnings": [],
+      "audit_log": [
+        {
+          "action": "seeded_from_demo",
+          "by": "seeded_from_demo",
+          "at": "2026-12-19T05:17:42.809276+00:00",
+          "note": "Hand-written Telugu translation copied from the existing demo dataset; not independently reviewed as part of this phase."
+        }
+      ]
+    }
+  }
+}

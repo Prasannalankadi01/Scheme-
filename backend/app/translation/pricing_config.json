@@ -1,0 +1,88 @@
+{
+  "pricing_source_url": "https://ai.google.dev/gemini-api/docs/pricing",
+  "models_source_url": "https://ai.google.dev/gemini-api/docs/models",
+  "deprecations_source_url": "https://ai.google.dev/gemini-api/docs/deprecations",
+  "rate_limits_source_url": "https://ai.google.dev/gemini-api/docs/rate-limits",
+  "date_checked": "2026-12-19",
+  "estimation": {
+    "english_chars_per_input_token": 4.0,
+    "prompt_overhead_tokens": 450,
+    "json_overhead_factor": 1.15,
+    "safe_output_budget_fraction": 0.4,
+    "extra_headroom_fraction": 0.1,
+    "default_expansion_factor": 2.5,
+    "per_language_expansion_factors": {
+      "te": 2.5,
+      "hi": 2.5,
+      "ta": 2.5,
+      "kn": 2.5,
+      "ml": 2.5,
+      "bn": 2.5,
+      "mr": 2.5,
+      "gu": 2.5,
+      "pa": 2.5,
+      "or": 2.5,
+      "ur": 2.5,
+      "as": 2.5
+    }
+  },
+  "models": {
+    "gemini-3.1-flash-lite": {
+      "status": "active",
+      "output_token_limit": 65536,
+      "input_token_limit": 1048576,
+      "lowest_thinking_level": null,
+      "thinking_billed_as_output": true,
+      "standard_input_per_1m_usd": 0.25,
+      "standard_output_per_1m_usd": 1.5,
+      "price_verified": true,
+      "notes": "Paid standard tier per 1M tokens."
+    },
+    "gemini-3.5-flash-lite": {
+      "status": "active",
+      "output_token_limit": 65536,
+      "input_token_limit": 1048576,
+      "lowest_thinking_level": "minimal",
+      "thinking_billed_as_output": true,
+      "standard_input_per_1m_usd": 0.3,
+      "standard_output_per_1m_usd": 2.5,
+      "price_verified": true,
+      "notes": "Paid standard tier per 1M tokens; supports thinking_level=minimal."
+    },
+    "gemini-3.8-flash": {
+      "status": "active",
+      "output_token_limit": 65536,
+      "input_token_limit": 1048576,
+      "lowest_thinking_level": "low",
+      "thinking_billed_as_output": true,
+      "standard_input_per_1m_usd": 1.5,
+      "standard_output_per_1m_usd": 7.5,
+      "intro_input_per_1m_usd": 0.75,
+      "intro_output_per_1m_usd": 3.75,
+      "price_verified": true,
+      "notes": "Standard pricing ($1.50/$7.50 effective Jan 1, 2027; intro $0.75/$3.75 through Dec 31, 2026); supports thinking_level=low."
+    },
+    "gemini-2.5-flash-lite": {
+      "status": "active",
+      "output_token_limit": 65536,
+      "input_token_limit": 1048576,
+      "lowest_thinking_level": null,
+      "thinking_billed_as_output": true,
+      "standard_input_per_1m_usd": 0.1,
+      "standard_output_per_1m_usd": 0.4,
+      "price_verified": true,
+      "notes": "Active legacy Flash-Lite; requires prior 2.5 usage per deprecations docs."
+    },
+    "gemini-2.5-flash": {
+      "status": "deprecated_routes_to_gemini-3.5-flash-lite",
+      "output_token_limit": 65536,
+      "input_token_limit": 1048576,
+      "lowest_thinking_level": null,
+      "thinking_billed_as_output": true,
+      "standard_input_per_1m_usd": 0.3,
+      "standard_output_per_1m_usd": 2.5,
+      "price_verified": true,
+      "notes": "Deprecated Dec 1, 2026; requests auto-route to gemini-3.5-flash-lite and bill at its rates."
+    }
+  }
+}

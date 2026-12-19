@@ -6,4 +6,9 @@ __pycache__/
 .pytest_cache/
 data/app.db
 data/backups/
+data/schemes/processed/translations/*.tmp
+data/schemes/processed/translations/*.bak
+data/schemes/processed/translations_tmp*/
+data/schemes/processed/translation_usage_*.json
+data/schemes/processed/translation_review_*.json
 
