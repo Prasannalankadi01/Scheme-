@@ -1,18 +1,24 @@
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Landmark, Moon, Sun, X } from "lucide-react";
+import { Landmark, LogIn, LogOut, Moon, Sun, User, UserPlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { GuestOnlyRoute, ProtectedRoute } from "./components/ProtectedRoute";
 import { useApp } from "./contexts/AppContext";
+import { useAuth } from "./contexts/AuthContext";
 import type { Key } from "./i18n";
 import { LANGUAGES } from "./languages";
 import Applications from "./pages/Applications";
 import ApplyFlow from "./pages/ApplyFlow";
 import Assistant from "./pages/Assistant";
 import Checklist from "./pages/Checklist";
+import ForgotPassword from "./pages/ForgotPassword";
 import Guide from "./pages/Guide";
 import Landing from "./pages/Landing";
+import Login from "./pages/Login";
 import ProfilePage from "./pages/Profile";
+import ResetPassword from "./pages/ResetPassword";
 import Schemes from "./pages/Schemes";
+import Signup from "./pages/Signup";
 import { api } from "./services/api";
 import type { Lang } from "./types";
 
@@ -24,7 +30,9 @@ const links: [string, Key][] = [
 
 export default function App() {
   const { t, lang, setLang, dark, setDark } = useApp();
+  const { user, loading: authLoading, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mode, setMode] = useState("demo");
   const [bannerOpen, setBannerOpen] = useState<boolean>(() => {
     try { return sessionStorage.getItem("banner-dismissed") !== "1"; } catch { return true; }
@@ -38,14 +46,20 @@ export default function App() {
     try { sessionStorage.setItem("banner-dismissed", "1"); } catch { /* ignore */ }
   };
 
+  async function handleLogout() {
+    await logout();
+    navigate("/", { replace: true });
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur dark:border-white/10 dark:bg-navy/95">
         <div className="tricolor h-1.5" aria-hidden="true" />
-        <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-          <NavLink to="/" className="mr-auto flex items-center gap-2 text-lg font-extrabold text-ink dark:text-white">
+        <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+          <NavLink to="/" className="me-auto flex items-center gap-2 text-lg font-extrabold text-ink dark:text-white">
             <Landmark className="text-saffron" /> JanSahayak <span className="text-india-green dark:text-emerald-brand">AI</span>
           </NavLink>
+
           <select
             className="field !w-auto !px-2.5 !py-1.5 text-sm font-medium"
             value={lang}
@@ -58,6 +72,7 @@ export default function App() {
               </option>
             ))}
           </select>
+
           <button
             className="btn-ghost !px-2.5 !py-2"
             onClick={() => setDark(!dark)}
@@ -66,6 +81,43 @@ export default function App() {
           >
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+
+          {!authLoading && (
+            <div className="flex flex-wrap items-center gap-2">
+              {user ? (
+                <>
+                  <NavLink
+                    to="/profile"
+                    className="inline-flex max-w-[160px] items-center gap-1.5 truncate rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-semibold text-ink hover:border-saffron dark:border-white/20 dark:bg-white/5 dark:text-slate-100"
+                    title={user.full_name}
+                  >
+                    <User size={15} className="shrink-0 text-saffron" />
+                    <span className="truncate">{user.full_name}</span>
+                  </NavLink>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="btn-ghost !px-2.5 !py-1.5 text-sm"
+                  >
+                    <LogOut size={15} />
+                    <span>{t("logoutNav")}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <NavLink to="/login" className="btn-ghost !px-3 !py-1.5 text-sm">
+                    <LogIn size={15} />
+                    <span>{t("loginNav")}</span>
+                  </NavLink>
+                  <NavLink to="/signup" className="btn-primary !px-3 !py-1.5 text-sm">
+                    <UserPlus size={15} />
+                    <span>{t("signupNav")}</span>
+                  </NavLink>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="order-last flex w-full gap-1 overflow-x-auto lg:order-none lg:w-auto">
             {links.map(([to, key]) => (
               <NavLink key={to} to={to} end className={({ isActive }) =>
@@ -99,13 +151,19 @@ export default function App() {
           exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.22 }} className="mx-auto max-w-6xl px-4 py-8">
           <Routes location={location}>
             <Route path="/" element={<Landing />} />
-            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/assistant" element={<Assistant />} />
             <Route path="/schemes" element={<Schemes />} />
-            <Route path="/documents" element={<Checklist />} />
             <Route path="/apply" element={<Guide />} />
-            <Route path="/apply-flow" element={<ApplyFlow />} />
-            <Route path="/applications" element={<Applications />} />
+
+            <Route path="/login" element={<GuestOnlyRoute><Login /></GuestOnlyRoute>} />
+            <Route path="/signup" element={<GuestOnlyRoute><Signup /></GuestOnlyRoute>} />
+            <Route path="/forgot-password" element={<GuestOnlyRoute><ForgotPassword /></GuestOnlyRoute>} />
+            <Route path="/reset-password" element={<GuestOnlyRoute><ResetPassword /></GuestOnlyRoute>} />
+
+            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+            <Route path="/documents" element={<ProtectedRoute><Checklist /></ProtectedRoute>} />
+            <Route path="/apply-flow" element={<ProtectedRoute><ApplyFlow /></ProtectedRoute>} />
+            <Route path="/applications" element={<ProtectedRoute><Applications /></ProtectedRoute>} />
             <Route path="*" element={<Landing />} />
           </Routes>
         </motion.main>

@@ -163,3 +163,62 @@ export interface ServerEvent {
   text?: string;
   result?: { answer: string; citations: Citation[]; scheme_ids: string[] | null };
 }
+
+export interface AuthUser {
+  id: number;
+  full_name: string;
+  email: string | null;
+  mobile_number: string | null;
+  preferred_language: Lang;
+  age: number | null;
+  gender: string | null;
+  state: string | null;
+  district: string | null;
+  occupation_category: string | null;
+  annual_income_range: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+  csrf_token: string;
+}
+
+export interface SignupPayload {
+  full_name: string;
+  email?: string | null;
+  mobile_number?: string | null;
+  password: string;
+  confirm_password: string;
+  preferred_language: Lang;
+  age?: number | null;
+  gender?: string | null;
+  state?: string | null;
+  district?: string | null;
+  occupation_category?: string | null;
+  annual_income_range?: string | null;
+}
+
+export interface LoginPayload {
+  identifier: string;
+  password: string;
+  remember_me: boolean;
+}
+
+export interface ProfileUpdatePayload {
+  full_name?: string;
+  preferred_language?: Lang;
+  age?: number | null;
+  gender?: string | null;
+  state?: string | null;
+  district?: string | null;
+  occupation_category?: string | null;
+  annual_income_range?: string | null;
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+  dev_reset_token?: string;
+}

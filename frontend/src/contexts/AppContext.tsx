@@ -2,7 +2,37 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { translateKey, type Key } from "../i18n";
 import { getLanguageMeta, isLang } from "../languages";
 import { api } from "../services/api";
-import type { Lang, Message, Profile } from "../types";
+import type { AuthUser, Lang, Message, Profile } from "../types";
+
+const INCOME_MAP: Record<string, number> = {
+  below_100000: 100000,
+  "100000_250000": 250000,
+  "250000_500000": 500000,
+  "500000_800000": 800000,
+  above_800000: 1000000,
+};
+
+export function authUserToProfile(user: AuthUser): Profile {
+  let parsedIncome: number | null = null;
+  if (user.annual_income_range) {
+    if (user.annual_income_range in INCOME_MAP) {
+      parsedIncome = INCOME_MAP[user.annual_income_range];
+    } else if (/^\d+$/.test(user.annual_income_range.trim())) {
+      parsedIncome = Number(user.annual_income_range.trim());
+    }
+  }
+  return {
+    age: user.age,
+    state: user.state,
+    district: user.district,
+    occupation: user.occupation_category,
+    annual_income: parsedIncome,
+    education: null,
+    category: null,
+    gender: user.gender,
+    needs: [],
+  };
+}
 
 export const emptyProfile: Profile = {
   age: null, state: null, district: null, occupation: null, annual_income: null,
@@ -60,14 +90,38 @@ function loadLangCache(lang: Lang): Record<string, string> {
 }
 
 function useAppState() {
-  const [lang, setLang] = useState<Lang>(() => readLang());
+  const [lang, setLangState] = useState<Lang>(() => readLang());
   const [dark, setDark] = useState(() => read(local, "dark", true));
   const [consent, setConsent] = useState(() => read<Profile | null>(local, "profile", null) !== null);
-  const [profile, setProfile] = useState<Profile>(() =>
+  const [guestProfile, setGuestProfile] = useState<Profile>(() =>
     read(session, "profile", read(local, "profile", emptyProfile)),
   );
+  const [authProfile, setAuthProfile] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<Message[]>(() => read(session, "chat", []));
   const [uploads, setUploads] = useState<Record<string, string>>(() => read(session, "docs", {}));
+
+  const langPersistRef = useRef<((next: Lang) => void) | null>(null);
+  const registerLanguagePersist = useCallback((fn: ((next: Lang) => void) | null) => {
+    langPersistRef.current = fn;
+  }, []);
+
+  const applyLang = useCallback((next: Lang) => {
+    setLangState(next);
+  }, []);
+
+  const setLang = useCallback((next: Lang) => {
+    setLangState(next);
+    langPersistRef.current?.(next);
+  }, []);
+
+  const profile = authProfile ?? guestProfile;
+  const setProfile = useCallback(
+    (next: Profile) => {
+      if (authProfile !== null) setAuthProfile(next);
+      else setGuestProfile(next);
+    },
+    [authProfile],
+  );
 
   const [, setTranslationTick] = useState(0);
   const cacheRef = useRef<Map<string, Record<string, string>>>(new Map());
@@ -86,9 +140,9 @@ function useAppState() {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
   useEffect(() => {
-    write(session, "profile", profile);
-    write(local, "profile", consent ? profile : null);
-  }, [profile, consent]);
+    write(session, "profile", guestProfile);
+    write(local, "profile", consent ? guestProfile : null);
+  }, [guestProfile, consent]);
   useEffect(() => { write(session, "chat", messages); }, [messages]);
   useEffect(() => { write(session, "docs", uploads); }, [uploads]);
 
@@ -180,8 +234,26 @@ function useAppState() {
     return translateText(base);
   };
 
-  return { lang, setLang, dark, setDark, consent, setConsent, profile, setProfile,
-    messages, setMessages, uploads, setUploads, t, pick, translateText };
+  return {
+    lang,
+    setLang,
+    applyLang,
+    registerLanguagePersist,
+    dark,
+    setDark,
+    consent,
+    setConsent,
+    profile,
+    setProfile,
+    setAuthProfile,
+    messages,
+    setMessages,
+    uploads,
+    setUploads,
+    t,
+    pick,
+    translateText,
+  };
 }
 
 const Context = createContext<ReturnType<typeof useAppState> | null>(null);
