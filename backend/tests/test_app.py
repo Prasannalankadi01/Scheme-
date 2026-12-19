@@ -61,9 +61,92 @@ def test_full_agent_run(client):
     assert done["type"] == "done"
     assert done["result"]["scheme_ids"] == ["demo-student"]
     assert done["result"]["eligibility"][0]["status"] == "eligible"
+    assert all(
+        check["condition_te"] == check["condition"]
+        for result in done["result"]["eligibility"]
+        for check in result["checks"]
+    )
     assert done["result"]["citations"][0]["page"] >= 1
     completed = {e["agent"] for e in events if e.get("status") == "completed"}
     assert completed == {"orchestrator", "scheme_finder", "eligibility", "documents", "guide"}
+
+
+def test_assistant_fallback_uses_sanitized_catalog_and_preserves_stream(
+    client, monkeypatch, tmp_path, request
+):
+    from types import SimpleNamespace
+
+    from app import catalog
+    from app.graph import workflow
+
+    scheme = {
+        "id": "stale-inline-scheme",
+        "slug": "stale-inline-scheme",
+        "name": "English scheme name",
+        "name_te": "STALE UNVALIDATED TELUGU NAME",
+        "summary": "English scheme summary",
+        "summary_te": "STALE UNVALIDATED TELUGU SUMMARY",
+        "level": "Central",
+        "state": "All India",
+        "category": "education",
+        "source_document": "source.pdf",
+        "official_url": "https://example.gov.in/apply",
+        "documents": [],
+        "steps": [],
+        "rules": [],
+        "pages": [{"page": 1, "text": "Scholarship information in English."}],
+    }
+
+    catalog.load_schemes.cache_clear()
+    catalog.get_catalog_facets.cache_clear()
+    request.addfinalizer(catalog.load_schemes.cache_clear)
+    request.addfinalizer(catalog.get_catalog_facets.cache_clear)
+    monkeypatch.setattr(
+        catalog,
+        "settings",
+        SimpleNamespace(use_demo_catalog=True, data_dir=tmp_path),
+    )
+    monkeypatch.setattr(catalog, "_load_json_list", lambda _path: [scheme])
+
+    class RetrievalStore:
+        def search(self, _query, _limit):
+            return [{
+                "scheme_id": scheme["id"],
+                "scheme_name": scheme["name"],
+                "score": 1.0,
+                "state": scheme["state"],
+                "category": scheme["category"],
+                "document": scheme["source_document"],
+                "page": 1,
+                "text": "Scholarship information in English.",
+                "demo": False,
+            }]
+
+    monkeypatch.setattr(workflow, "get_store", lambda: RetrievalStore())
+    monkeypatch.setattr(workflow, "get_llm", lambda: None)
+    monkeypatch.setattr(workflow, "get_fallback_llms", lambda: [])
+
+    loaded_scheme = workflow.load_schemes()[scheme["id"]]
+    assert "name_te" not in loaded_scheme
+    assert "summary_te" not in loaded_scheme
+    assert loaded_scheme["name"] == scheme["name"]
+    assert loaded_scheme["summary"] == scheme["summary"]
+    assert loaded_scheme["id"] == scheme["id"]
+    assert loaded_scheme["official_url"] == scheme["official_url"]
+    assert loaded_scheme["pages"] == scheme["pages"]
+
+    events = ask(client, "Tell me about the scholarship scheme", language="te")
+    done = events[-1]
+    streamed_tokens = "".join(
+        event["text"] for event in events if event.get("type") == "token"
+    )
+
+    assert done["type"] == "done"
+    assert done["result"]["scheme_ids"] == [scheme["id"]]
+    assert done["result"]["answer"] == streamed_tokens
+    assert "English scheme name" in streamed_tokens
+    assert "English scheme summary" in streamed_tokens
+    assert "STALE UNVALIDATED" not in streamed_tokens
 
 
 def test_telugu_question(client):
@@ -86,6 +169,34 @@ def test_scheme_endpoints(client):
     assert len(client.get("/api/schemes?level=Central").json()) == 2
     assert client.get("/api/schemes/nope").status_code == 404
     assert client.post("/api/eligibility", json={"scheme_ids": []}).json() == []
+
+
+def test_eligibility_api_sanitizes_inline_rule_translation(client, monkeypatch):
+    from app.api import routes
+
+    scheme = {
+        "id": "unvalidated-rule-translation",
+        "rules": [{
+            "id": "age",
+            "field": "age",
+            "operator": "gte",
+            "value": 18,
+            "condition": "English age requirement",
+            "condition_te": "Unvalidated Telugu condition",
+            "verification": "verified",
+        }],
+    }
+    monkeypatch.setattr(routes, "load_schemes", lambda: {scheme["id"]: scheme})
+
+    response = client.post(
+        "/api/eligibility",
+        json={"scheme_ids": [scheme["id"]], "profile": {}},
+    )
+
+    assert response.status_code == 200
+    check = response.json()[0]["checks"][0]
+    assert check["condition"] == "English age requirement"
+    assert check["condition_te"] == "English age requirement"
 
 
 def _auth_headers(client, mobile: str = "9876543210") -> dict[str, str]:
@@ -335,3 +446,430 @@ def test_multilingual_assistant_and_translate_endpoint(client, monkeypatch):
         r = client.post("/api/translate", json={"texts": ["Hello"], "target_language": code})
         assert r.status_code == 200
         assert len(r.json()["translations"]) == 1
+
+
+def test_catalog_language_query_validation_and_backward_compatibility(client):
+    from app.translation.config import ALL_LANGUAGES
+
+    paths = (
+        "/api/schemes",
+        "/api/schemes/browse",
+        "/api/schemes/demo-student",
+    )
+    for path in paths:
+        assert client.get(path).json() == client.get(f"{path}?lang=en").json()
+
+    for language in ALL_LANGUAGES:
+        for path in paths:
+            assert client.get(f"{path}?lang={language}").status_code == 200
+
+    for path in paths:
+        assert client.get(f"{path}?lang=invalid").status_code == 422
+
+
+def test_catalog_uses_approved_fields_and_english_fallback(client, monkeypatch, tmp_path):
+    from app import catalog
+    from app.translation.hashing import compute_source_hash
+    from app.translation.overlay import save_language_overlay
+
+    monkeypatch.setattr(catalog, "DEFAULT_TRANSLATIONS_DIR", tmp_path)
+    scheme = catalog.load_schemes()["demo-student"]
+    source_hash = compute_source_hash(scheme)
+    scheme_id = scheme["id"]
+    first_doc = (scheme.get("documents") or [{}])[0]
+    fields = {
+        "name": "नामांकित योजना",
+        "documents": {str(first_doc.get("id")): "पहचान दस्तावेज़"},
+        "steps": [{"title": "पहला चरण", "detail": ""}],
+    }
+
+    save_language_overlay(
+        tmp_path,
+        "hi",
+        {
+            "schemes": {
+                scheme_id: {
+                    "status": "verified",
+                    "approved_fields": {
+                        "fields": fields,
+                        "approved_source_hash": source_hash,
+                        "approved_by": "reviewer",
+                    },
+                }
+            }
+        },
+    )
+
+    compact = client.get("/api/schemes/browse?lang=hi").json()["items"]
+    compact_scheme = next(item for item in compact if item["id"] == scheme_id)
+    detail = client.get(f"/api/schemes/{scheme_id}?lang=hi").json()
+
+    assert compact_scheme["name"] == fields["name"]
+    assert "description" not in compact_scheme
+    assert "benefits_full" not in compact_scheme
+    assert detail["name"] == fields["name"]
+    assert detail["summary"] == scheme["summary"]
+    if "description" in scheme:
+        assert detail["description"] == scheme["description"]
+    else:
+        assert "description" not in detail
+    assert detail["documents"][0]["name"] == fields["documents"][str(first_doc.get("id"))]
+    if scheme.get("steps"):
+        assert detail["steps"][0]["title"] == "पहला चरण"
+        assert detail["steps"][0]["detail"] == scheme["steps"][0]["detail"]
+
+    # Atomic replacement changes the file signature, so cached overlay data is refreshed.
+    fields["name"] = "नई योजना"
+    save_language_overlay(
+        tmp_path,
+        "hi",
+        {
+            "schemes": {
+                scheme_id: {
+                    "status": "verified",
+                    "approved_fields": {
+                        "fields": fields,
+                        "approved_source_hash": source_hash,
+                        "approved_by": "reviewer",
+                    },
+                }
+            }
+        },
+    )
+    refreshed = client.get(f"/api/schemes/{scheme_id}?lang=hi").json()
+    assert refreshed["name"] == fields["name"]
+
+
+def test_catalog_never_serves_stale_rejected_or_needs_review_fields(client, monkeypatch, tmp_path):
+    from app import catalog
+    from app.translation.hashing import compute_source_hash
+    from app.translation.overlay import save_language_overlay
+
+    monkeypatch.setattr(catalog, "DEFAULT_TRANSLATIONS_DIR", tmp_path)
+    scheme = catalog.load_schemes()["demo-student"]
+    scheme_id = scheme["id"]
+    source_hash = compute_source_hash(scheme)
+
+    entries = {
+        "te": {
+            "status": "stale",
+            "approved_fields": {
+                "fields": {"name": "பழைய பெயர்"},
+                "approved_source_hash": "old-source-hash",
+                "approved_by": "reviewer",
+            },
+        },
+        "bn": {
+            "status": "needs_review",
+            "pending_candidate": {
+                "fields": {"name": "প্রত্যাখ্যাত নাম"},
+                "source_hash": source_hash,
+                "validation_status": "translated",
+                "rejected_by": "reviewer",
+            },
+        },
+        "ur": {
+            "status": "needs_review",
+            "pending_candidate": {
+                "fields": {"name": "زیرِ جائزہ نام"},
+                "source_hash": source_hash,
+                "validation_status": "needs_review",
+            },
+        },
+    }
+
+    for language, entry in entries.items():
+        save_language_overlay(
+            tmp_path,
+            language,
+            {"schemes": {scheme_id: entry}},
+        )
+        response = client.get(f"/api/schemes/{scheme_id}?lang={language}")
+        assert response.status_code == 200
+        assert response.json()["name"] == scheme["name"]
+
+    # A hash-matched Urdu approval is eligible and preserves Urdu script.
+    save_language_overlay(
+        tmp_path,
+        "ur",
+        {
+            "schemes": {
+                scheme_id: {
+                    "status": "verified",
+                    "approved_fields": {
+                        "fields": {"name": "اردو میں نام"},
+                        "approved_source_hash": source_hash,
+                        "approved_by": "reviewer",
+                    },
+                }
+            }
+        },
+    )
+    urdu = client.get(f"/api/schemes/{scheme_id}?lang=ur").json()
+    assert urdu["name"] == "اردو میں نام"
+    assert urdu["summary"] == scheme["summary"]
+
+
+def test_corrupt_catalog_overlay_falls_back_to_english(client, monkeypatch, tmp_path, caplog):
+    from app import catalog
+
+    monkeypatch.setattr(catalog, "DEFAULT_TRANSLATIONS_DIR", tmp_path)
+    scheme = catalog.load_schemes()["demo-student"]
+    (tmp_path / "hi.json").write_text("{ invalid json", encoding="utf-8")
+
+    response = client.get(f"/api/schemes/{scheme['id']}?lang=hi")
+
+    assert response.status_code == 200
+    assert response.json()["name"] == scheme["name"]
+    assert "Ignoring corrupt hi translation overlay" in caplog.text
+
+
+def test_catalog_localization_does_not_change_rag_page_text(client, monkeypatch, tmp_path):
+    from app import catalog
+    from app.api import routes
+    from app.translation.hashing import compute_source_hash
+    from app.translation.overlay import save_language_overlay
+
+    scheme = {
+        "id": "pages-english-test",
+        "name": "English name",
+        "summary": "English summary",
+        "description": "English description",
+        "benefit": "English benefit",
+        "benefits_full": "English benefit details",
+        "documents": [],
+        "steps": [{"title": "English step", "detail": "English detail", "title_te": "తెలుగు దశ"}],
+        "rules": [
+            {"id": "age", "condition": "Age requirement", "condition_te": "వయస్సు అర్హత"}
+        ],
+        "pages": [{"page": 1, "text": "English RAG page text"}],
+    }
+    source_hash = compute_source_hash(scheme)
+    monkeypatch.setattr(catalog, "DEFAULT_TRANSLATIONS_DIR", tmp_path)
+    monkeypatch.setattr(routes, "load_schemes", lambda: {scheme["id"]: scheme})
+    save_language_overlay(
+        tmp_path,
+        "ur",
+        {
+            "schemes": {
+                scheme["id"]: {
+                    "status": "verified",
+                    "approved_fields": {
+                        "fields": {"name": "اردو نام"},
+                        "approved_source_hash": source_hash,
+                        "approved_by": "reviewer",
+                    },
+                }
+            }
+        },
+    )
+
+    localized = catalog.localize_scheme(scheme, "ur")
+    response = client.get(f"/api/schemes/{scheme['id']}?lang=ur")
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "اردو نام"
+    assert localized["pages"] == scheme["pages"]
+    assert "pages" not in response.json()
+
+    telugu = client.get(f"/api/schemes/{scheme['id']}?lang=te").json()
+    assert telugu["name"] == scheme["name"]
+    assert telugu["steps"][0]["title"] == "English step"
+    assert telugu["rules"][0]["condition"] == "Age requirement"
+
+
+def test_catalog_api_strips_unvalidated_language_fields_and_preserves_approved_fields(
+    client, monkeypatch, tmp_path
+):
+    from app import catalog
+    from app.api import routes
+    from app.translation.config import ALL_LANGUAGES
+    from app.translation.hashing import compute_source_hash
+    from app.translation.overlay import save_language_overlay
+
+    scheme = {
+        "id": "language-field-safety",
+        "level": "Central",
+        "state": "All India",
+        "category": "education",
+        "name": "English name",
+        "name_te": "Unvalidated Telugu name",
+        "summary": "English summary",
+        "summary_hi": "Unvalidated Hindi summary",
+        "benefit": "English benefit",
+        "official_url": "https://example.gov.in/apply",
+        "documents": [
+            {
+                "id": "doc-1",
+                "name": "English document",
+                "name_te": "Unvalidated document name",
+                "required": True,
+                "metadata": {"source_page": 2, "note_hi": "Unvalidated nested note"},
+            }
+        ],
+        "steps": [
+            {
+                "id": "step-1",
+                "title": "English step",
+                "title_te": "Unvalidated step title",
+                "detail": "English step detail",
+                "detail_te": "Unvalidated step detail",
+                "source_page": 3,
+            }
+        ],
+        "rules": [
+            {
+                "id": "rule-1",
+                "condition": "English condition",
+                "condition_te": "Unvalidated rule condition",
+                "verification": "verified",
+            }
+        ],
+        "source_meta": {
+            "department": "English department",
+            "department_te": "Unvalidated department",
+            "extra": {"label_as": "Unvalidated nested label", "keep": "preserved"},
+        },
+    }
+    source_hash = compute_source_hash(scheme)
+    monkeypatch.setattr(catalog, "DEFAULT_TRANSLATIONS_DIR", tmp_path)
+    monkeypatch.setattr(routes, "load_schemes", lambda: {scheme["id"]: scheme})
+    save_language_overlay(
+        tmp_path,
+        "te",
+        {
+            "schemes": {
+                scheme["id"]: {
+                    "status": "verified",
+                    "approved_fields": {
+                        "fields": {
+                            "name": "ఆమోదించిన పేరు",
+                            "summary": "ఆమోదించిన సారాంశం",
+                            "benefit": "ఆమోదించిన ప్రయోజనం",
+                            "documents": {"doc-1": "ఆమోదించిన పత్రం"},
+                            "steps": [{"title": "ఆమోదించిన దశ", "detail": "ఆమోదించిన వివరాలు"}],
+                            "rules": {"rule-1": "ఆమోదించిన నిబంధన"},
+                        },
+                        "approved_source_hash": source_hash,
+                        "approved_by": "reviewer",
+                    },
+                }
+            }
+        },
+    )
+
+    telugu = client.get(f"/api/schemes/{scheme['id']}?lang=te").json()
+    assert "name_te" not in telugu
+    assert "summary_hi" not in telugu
+    assert "name_te" not in telugu["documents"][0]
+    assert "title_te" not in telugu["steps"][0]
+    assert "detail_te" not in telugu["steps"][0]
+    assert "condition_te" not in telugu["rules"][0]
+    assert telugu["name"] == "ఆమోదించిన పేరు"
+    assert telugu["summary"] == "ఆమోదించిన సారాంశం"
+    assert telugu["benefit"] == "ఆమోదించిన ప్రయోజనం"
+    assert telugu["documents"][0]["name"] == "ఆమోదించిన పత్రం"
+    assert telugu["documents"][0]["id"] == "doc-1"
+    assert telugu["documents"][0]["required"] is True
+    assert telugu["documents"][0]["metadata"] == {"source_page": 2}
+    assert telugu["steps"][0]["title"] == "ఆమోదించిన దశ"
+    assert telugu["steps"][0]["detail"] == "ఆమోదించిన వివరాలు"
+    assert telugu["steps"][0]["id"] == "step-1"
+    assert telugu["steps"][0]["source_page"] == 3
+    assert telugu["rules"][0]["condition"] == "ఆమోదించిన నిబంధన"
+    assert telugu["rules"][0]["id"] == "rule-1"
+    assert telugu["rules"][0]["verification"] == "verified"
+    assert telugu["official_url"] == scheme["official_url"]
+    assert telugu["source_meta"]["department"] == "English department"
+    assert telugu["source_meta"]["extra"]["keep"] == "preserved"
+
+    def contains_language_suffixed_key(value):
+        if isinstance(value, dict):
+            for key, nested in value.items():
+                if (
+                    isinstance(key, str)
+                    and key.rpartition("_")[1]
+                    and key.rpartition("_")[2] in ALL_LANGUAGES
+                ):
+                    return True
+                if contains_language_suffixed_key(nested):
+                    return True
+        elif isinstance(value, list):
+            return any(contains_language_suffixed_key(item) for item in value)
+        return False
+
+    assert not contains_language_suffixed_key(telugu)
+    assert scheme["name_te"] == "Unvalidated Telugu name"
+
+    listed = client.get(f"/api/schemes?lang=te").json()
+    browsed = client.get(f"/api/schemes/browse?lang=te").json()["items"]
+    assert listed[0]["name"] == "ఆమోదించిన పేరు"
+    assert browsed[0]["name"] == "ఆమోదించిన పేరు"
+    assert not contains_language_suffixed_key(listed[0])
+    assert not contains_language_suffixed_key(browsed[0])
+
+    english_default = client.get(f"/api/schemes/{scheme['id']}").json()
+    english_explicit = client.get(f"/api/schemes/{scheme['id']}?lang=en").json()
+    assert english_default == english_explicit
+    assert english_default["name"] == scheme["name"]
+    assert english_default["documents"][0]["name"] == "English document"
+    assert not contains_language_suffixed_key(english_default)
+
+
+def test_catalog_malformed_entries_fall_back_per_scheme(client, monkeypatch, tmp_path, caplog):
+    from app import catalog
+    from app.translation.hashing import compute_source_hash
+    from app.translation.overlay import save_language_overlay
+
+    monkeypatch.setattr(catalog, "DEFAULT_TRANSLATIONS_DIR", tmp_path)
+    schemes = catalog.load_schemes()
+    student = schemes["demo-student"]
+    farmer = schemes["demo-farmer"]
+
+    def approved_entry(scheme, name):
+        return {
+            "status": "verified",
+            "approved_fields": {
+                "fields": {"name": name},
+                "approved_source_hash": compute_source_hash(scheme),
+                "approved_by": "reviewer",
+            },
+        }
+
+    save_language_overlay(
+        tmp_path,
+        "hi",
+        {
+            "schemes": {
+                student["id"]: "bad",
+                farmer["id"]: approved_entry(farmer, "किसान सहायता"),
+            }
+        },
+    )
+    # A malformed nested field invalidates only this scheme's entry.
+    ur_data = {
+        "schemes": {
+            student["id"]: {
+                "status": "verified",
+                "approved_fields": {
+                    "fields": {"name": "نام خراب", "documents": []},
+                    "approved_source_hash": compute_source_hash(student),
+                    "approved_by": "reviewer",
+                },
+            },
+            farmer["id"]: approved_entry(farmer, "کسان کی مدد"),
+        }
+    }
+    save_language_overlay(tmp_path, "ur", ur_data)
+
+    student_hi = client.get(f"/api/schemes/{student['id']}?lang=hi")
+    farmer_hi = client.get(f"/api/schemes/{farmer['id']}?lang=hi")
+    student_ur = client.get(f"/api/schemes/{student['id']}?lang=ur")
+    farmer_ur = client.get(f"/api/schemes/{farmer['id']}?lang=ur")
+
+    assert student_hi.status_code == student_ur.status_code == 200
+    assert student_hi.json()["name"] == student["name"]
+    assert student_ur.json()["name"] == student["name"]
+    assert farmer_hi.json()["name"] == "किसान सहायता"
+    assert farmer_ur.json()["name"] == "کسان کی مدد"
+    assert "Ignoring malformed translation overlay entry" in caplog.text

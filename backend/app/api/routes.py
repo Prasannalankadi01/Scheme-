@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import Response, StreamingResponse
 from pypdf import PdfReader
 
-from ..catalog import get_catalog_facets, load_attribution, load_schemes
+from ..catalog import get_catalog_facets, load_attribution, load_schemes, localize_scheme
 from ..core.config import settings
 from ..core.database import (
     create_application,
@@ -29,6 +29,7 @@ from ..schemas import (
     ApplicationStatusUpdate,
     AssistantRequest,
     EligibilityRequest,
+    LangCode,
     TranslateRequest,
 )
 from .auth import require_user
@@ -115,11 +116,12 @@ def list_schemes(
     category: str | None = None,
     level: str | None = None,
     verification_status: str | None = None,
+    lang: LangCode = "en",
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
     matched = _filter_schemes(q, state, category, level, verification_status)
-    return [public(s, compact=True) for s in matched[offset:offset + limit]]
+    return [public(localize_scheme(s, lang), compact=True) for s in matched[offset:offset + limit]]
 
 
 @router.get("/schemes/browse")
@@ -129,6 +131,7 @@ def browse_schemes(
     category: str | None = None,
     level: str | None = None,
     verification_status: str | None = None,
+    lang: LangCode = "en",
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=60),
 ):
@@ -137,7 +140,10 @@ def browse_schemes(
     total_pages = max(1, math.ceil(total / page_size))
     safe_page = min(page, total_pages)
     start = (safe_page - 1) * page_size
-    items = [public(s, compact=True) for s in matched[start:start + page_size]]
+    items = [
+        public(localize_scheme(s, lang), compact=True)
+        for s in matched[start:start + page_size]
+    ]
     return {
         "items": items,
         "total": total,
@@ -149,8 +155,25 @@ def browse_schemes(
 
 
 @router.get("/schemes/{scheme_id}")
-def scheme_detail(scheme_id: str):
-    return public(get_or_404(scheme_id))
+def scheme_detail(scheme_id: str, lang: LangCode = "en"):
+    return public(localize_scheme(get_or_404(scheme_id), lang))
+
+
+def _sanitize_eligibility_results(results: list[dict]) -> list[dict]:
+    sanitized = []
+    for result in results:
+        safe_result = dict(result)
+        safe_result["checks"] = [
+            {
+                **check,
+                "condition_te": check["condition"],
+            }
+            if isinstance(check, dict) and "condition_te" in check
+            else check
+            for check in result.get("checks", [])
+        ]
+        sanitized.append(safe_result)
+    return sanitized
 
 
 @router.post("/eligibility")
@@ -162,7 +185,7 @@ def check_eligibility(body: EligibilityRequest):
             raise HTTPException(400, "At most 100 schemes can be evaluated per request")
         ids = body.scheme_ids
     profile = body.profile.model_dump()
-    return [evaluate(get_or_404(i), profile) for i in ids]
+    return _sanitize_eligibility_results([evaluate(get_or_404(i), profile) for i in ids])
 
 
 @router.post("/documents/validate")
@@ -211,8 +234,14 @@ async def assistant_stream(body: AssistantRequest, request: Request):
                         final.update(update or {})
             yield sse({
                 "type": "done",
-                "result": {key: final.get(key) for key in
-                           ("answer", "citations", "scheme_ids", "eligibility")},
+                "result": {
+                    key: (
+                        _sanitize_eligibility_results(final.get(key) or [])
+                        if key == "eligibility"
+                        else final.get(key)
+                    )
+                    for key in ("answer", "citations", "scheme_ids", "eligibility")
+                },
             })
         except Exception as error:
             log.exception("Assistant run failed")

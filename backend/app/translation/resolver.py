@@ -1,6 +1,7 @@
 """Pure scheme language resolution-order logic (Stage A; wired into API in Stage C)."""
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,6 +12,8 @@ from .config import (
     STALE_NOTICE,
 )
 from .hashing import compute_source_hash, extract_translatable_source
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -74,55 +77,80 @@ def _merge_selected_fields(
     return resolved
 
 
-def _extract_inline_fields(scheme: dict[str, Any], lang: str) -> dict[str, Any] | None:
-    suffix = f"_{lang}"
-    has_any = any(
-        isinstance(scheme.get(f"{f}{suffix}"), str) and str(scheme.get(f"{f}{suffix}")).strip()
-        for f in SCALAR_TRANSLATABLE_FIELDS
-    )
-    if not has_any:
-        has_any = any(
-            isinstance(d.get(f"name{suffix}"), str) and str(d.get(f"name{suffix}")).strip()
-            for d in (scheme.get("documents") or [])
-            if isinstance(d, dict)
-        )
-    if not has_any:
-        return None
+def _valid_translation_fields(fields: Any) -> bool:
+    if not isinstance(fields, dict):
+        return False
+    if any(key in fields and not isinstance(fields[key], str) for key in SCALAR_TRANSLATABLE_FIELDS):
+        return False
 
-    return {
-        "name": scheme.get(f"name{suffix}", ""),
-        "summary": scheme.get(f"summary{suffix}", ""),
-        "description": scheme.get(f"description{suffix}", ""),
-        "benefit": scheme.get(f"benefit{suffix}", ""),
-        "benefits_full": scheme.get(f"benefits_full{suffix}", ""),
-        "eligibility_text": scheme.get(f"eligibility_text{suffix}", ""),
-        "documents": {
-            str(d["id"]): str(d.get(f"name{suffix}") or "")
-            for d in (scheme.get("documents") or [])
-            if isinstance(d, dict) and d.get("id") is not None
-        },
-        "steps": [
-            {
-                "title": str(s.get(f"title{suffix}") or ""),
-                "detail": str(s.get(f"detail{suffix}") or ""),
-            }
-            for s in (scheme.get("steps") or [])
-            if isinstance(s, dict)
-        ],
-        "rules": {
-            str(r["id"]): str(r.get(f"condition{suffix}") or "")
-            for r in (scheme.get("rules") or [])
-            if isinstance(r, dict) and r.get("id") is not None
-        },
-    }
+    if "documents" in fields:
+        documents = fields["documents"]
+        if not isinstance(documents, dict) or any(
+            not isinstance(doc_id, str) or not isinstance(name, str)
+            for doc_id, name in documents.items()
+        ):
+            return False
+
+    if "steps" in fields:
+        steps = fields["steps"]
+        if not isinstance(steps, list) or any(
+            not isinstance(step, dict)
+            or any(key in step and not isinstance(step[key], str) for key in ("title", "detail"))
+            for step in steps
+        ):
+            return False
+
+    if "rules" in fields:
+        rules = fields["rules"]
+        if not isinstance(rules, dict) or any(
+            not isinstance(rule_id, str) or not isinstance(condition, str)
+            for rule_id, condition in rules.items()
+        ):
+            return False
+
+    return True
+
+
+def _valid_overlay_entry(entry: Any) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    if "status" in entry and not isinstance(entry["status"], str):
+        return False
+
+    approved = entry.get("approved_fields")
+    if approved is not None:
+        if not isinstance(approved, dict) or not _valid_translation_fields(approved.get("fields")):
+            return False
+        if not isinstance(approved.get("approved_source_hash"), str):
+            return False
+        approved_by = approved.get("approved_by")
+        if not isinstance(approved_by, str) or not approved_by.strip():
+            return False
+
+    candidate = entry.get("pending_candidate")
+    if candidate is not None:
+        if not isinstance(candidate, dict):
+            return False
+        fields = candidate.get("fields")
+        if fields is not None and not _valid_translation_fields(fields):
+            return False
+        if not isinstance(candidate.get("source_hash"), str):
+            return False
+        errors = candidate.get("validation_errors")
+        if errors is not None and (
+            not isinstance(errors, list) or any(not isinstance(error, str) for error in errors)
+        ):
+            return False
+
+    return True
 
 
 def resolve_scheme_language(
     scheme: dict[str, Any],
     lang: str,
-    overlay_entry: dict[str, Any] | None = None,
+    overlay_entry: Any = None,
 ) -> ResolutionResult:
-    """Resolve scheme text for target lang following the 6-level Phase 4 resolution order."""
+    """Resolve overlay text only when source hashes and review state allow serving it."""
     english_src = extract_translatable_source(scheme)
     current_hash = compute_source_hash(scheme)
 
@@ -142,6 +170,14 @@ def resolve_scheme_language(
                 "stale_notice": None,
             },
         )
+
+    if overlay_entry is not None and not _valid_overlay_entry(overlay_entry):
+        log.warning(
+            "Ignoring malformed translation overlay entry for scheme %s in %s",
+            scheme.get("id", "<unknown>"),
+            lang,
+        )
+        overlay_entry = None
 
     approved = (overlay_entry or {}).get("approved_fields") if isinstance(overlay_entry, dict) else None
     candidate = (overlay_entry or {}).get("pending_candidate") if isinstance(overlay_entry, dict) else None
@@ -172,14 +208,12 @@ def resolve_scheme_language(
                 },
             )
 
-        # 3. Stale approved overlay: approved_source_hash differs from current English hash
-        safe_stale_keys = {"name", "summary", "description", "documents", "steps"}
-        fields = _merge_selected_fields(english_src, approved["fields"], safe_stale_keys)
+        # 3. Stale approved overlays are never served; use English for every field.
         return ResolutionResult(
             lang=lang,
             status="stale",
             source_kind="stale_approved",
-            fields=fields,
+            fields=english_src,
             metadata={
                 "lang": lang,
                 "status": "stale",
@@ -190,32 +224,10 @@ def resolve_scheme_language(
                 "machine_translation_note": None,
                 "stale": True,
                 "stale_notice": STALE_NOTICE,
-                "english_fallback_fields": ["eligibility_text", "benefit", "benefits_full", "rules"],
             },
         )
 
-    # 2b. Inline base-record localized fields (e.g. demo_schemes.json *_te when overlay not yet seeded)
-    inline = _extract_inline_fields(scheme, lang)
-    if inline is not None and not candidate:
-        fields = _merge_selected_fields(english_src, inline, set(english_src.keys()))
-        return ResolutionResult(
-            lang=lang,
-            status="verified",
-            source_kind="demo_inline",
-            fields=fields,
-            metadata={
-                "lang": lang,
-                "status": "verified",
-                "source_hash": current_hash,
-                "approved_by": SEEDED_BY_DEMO,
-                "machine_translated": False,
-                "machine_translation_note": None,
-                "stale": False,
-                "stale_notice": None,
-            },
-        )
-
-    # 4 & 5. Pending machine-translated candidate (never verified)
+    # 4 & 5. Hash-matched pending machine-translated candidate (never verified)
     if isinstance(candidate, dict) and isinstance(candidate.get("fields"), dict):
         cand_hash = candidate.get("source_hash")
         if cand_hash != current_hash:
@@ -238,7 +250,13 @@ def resolve_scheme_language(
             )
 
         val_status = candidate.get("validation_status")
-        if val_status == "translated":
+        is_rejected = bool(
+            candidate.get("rejected_at")
+            or candidate.get("rejected_by")
+            or val_status == "rejected"
+            or (overlay_entry or {}).get("status") == "rejected"
+        )
+        if val_status == "translated" and not is_rejected:
             # 4. Matching pending candidate -> serve as "translated" with machine note
             fields = _merge_selected_fields(english_src, candidate["fields"], set(english_src.keys()))
             return ResolutionResult(
@@ -258,7 +276,7 @@ def resolve_scheme_language(
                 },
             )
 
-        # 6a. Candidate failed validation ("needs_review") -> English fallback
+        # 6a. Failed or rejected candidates are never served.
         return ResolutionResult(
             lang=lang,
             status="needs_review",
@@ -267,8 +285,9 @@ def resolve_scheme_language(
             metadata={
                 "lang": lang,
                 "status": "needs_review",
+                "rejected": is_rejected,
                 "source_hash": current_hash,
-                "validation_errors": list(candidate.get("validation_errors") or []),
+                "validation_errors": candidate.get("validation_errors") or [],
                 "machine_translated": False,
                 "machine_translation_note": None,
                 "stale": False,

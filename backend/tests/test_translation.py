@@ -21,6 +21,7 @@ from app.translation import (
     compute_coverage_report,
     compute_source_hash,
     derive_scheme_status,
+    extract_translatable_source,
     load_language_overlay,
     plan_language_batches,
     reject_candidate,
@@ -430,8 +431,8 @@ def test_15_stale_approved_handling():
     assert resolved.status == "stale"
     assert resolved.metadata["stale"] is True
     assert resolved.metadata["stale_notice"] == STALE_NOTICE
-    # Safe fields show approved translation; critical fields fall back to English
-    assert resolved.fields["name"] == "సమీక్షలో ఉన్న పేరు"
+    # Stale translations are never served.
+    assert resolved.fields["name"] == s["name"]
     assert resolved.fields["benefit"] == "New ₹8,000 benefit"
     assert resolved.fields["eligibility_text"] == s["source_meta"]["eligibility_text"]
 
@@ -495,6 +496,128 @@ def test_17_resolution_order_correctness():
     r_ver = resolve_scheme_language(s, "te", ver_entry)
     assert r_ver.status == "verified"
     assert r_ver.metadata["machine_translated"] is False
+
+
+def test_rejected_candidate_is_never_served():
+    s = _sample_scheme()
+    cur_hash = compute_source_hash(s)
+    entry = {
+        "status": "needs_review",
+        "pending_candidate": {
+            "fields": _valid_te_translation(s),
+            "source_hash": cur_hash,
+            "validation_status": "translated",
+            "rejected_by": "reviewer",
+        },
+    }
+
+    resolved = resolve_scheme_language(s, "te", entry)
+
+    assert resolved.status == "needs_review"
+    assert resolved.metadata["rejected"] is True
+    assert resolved.fields == extract_translatable_source(s)
+
+
+def test_inline_step_and_rule_only_translations_without_hash_metadata_fall_back():
+    s = _sample_scheme()
+    s["name_te"] = "Old translation of the previous English name"
+    s["steps"][0]["title_te"] = "మొదటి దశ"
+    s["name"] = "Updated English scheme name"
+    s["rules"] = [
+        {"id": "income", "condition": "Income must be below the limit.", "condition_te": "ఆదాయం పరిమితిలో ఉండాలి."}
+    ]
+
+    resolved = resolve_scheme_language(s, "te")
+
+    assert resolved.status == "pending"
+    assert resolved.fields["name"] == "Updated English scheme name"
+    assert resolved.fields["steps"][0]["title"] == s["steps"][0]["title"]
+    assert resolved.fields["steps"][0]["detail"] == s["steps"][0]["detail"]
+    assert resolved.fields["rules"]["income"] == "Income must be below the limit."
+
+
+def test_inline_translation_with_missing_or_invalid_approval_metadata_falls_back():
+    s = _sample_scheme()
+    s["name_te"] = "పాత లేదా ఆమోదించని పేరు"
+    cur_hash = compute_source_hash(s)
+
+    missing_metadata = resolve_scheme_language(s, "te")
+    malformed_metadata = resolve_scheme_language(
+        s,
+        "te",
+        {
+            "approved_fields": {
+                "fields": {"name": s["name_te"]},
+                "approved_source_hash": cur_hash,
+            }
+        },
+    )
+    stale_metadata = resolve_scheme_language(
+        s,
+        "te",
+        {
+            "approved_fields": {
+                "fields": {"name": s["name_te"]},
+                "approved_source_hash": "old-source-hash",
+                "approved_by": "reviewer",
+            }
+        },
+    )
+
+    assert missing_metadata.fields["name"] == s["name"]
+    assert malformed_metadata.fields["name"] == s["name"]
+    assert stale_metadata.status == "stale"
+    assert stale_metadata.fields["name"] == s["name"]
+
+
+def test_inline_text_is_served_only_through_hash_matched_approval():
+    s = _sample_scheme()
+    s["name_te"] = "ఆమోదించిన పేరు"
+    cur_hash = compute_source_hash(s)
+
+    resolved = resolve_scheme_language(
+        s,
+        "te",
+        {
+            "approved_fields": {
+                "fields": {"name": s["name_te"]},
+                "approved_source_hash": cur_hash,
+                "approved_by": "reviewer",
+            }
+        },
+    )
+
+    assert resolved.status == "verified"
+    assert resolved.source_kind == "approved_overlay"
+    assert resolved.fields["name"] == s["name_te"]
+
+
+def test_malformed_overlay_entries_fall_back_without_raising(caplog):
+    s = _sample_scheme()
+
+    for bad_entry in (
+        "bad",
+        {"approved_fields": {"fields": {"documents": []}, "approved_source_hash": "hash", "approved_by": "r"}},
+        {
+            "pending_candidate": {
+                "fields": {"steps": [{"title": 123}]},
+                "source_hash": compute_source_hash(s),
+                "validation_status": "translated",
+            }
+        },
+        {
+            "pending_candidate": {
+                "fields": _valid_te_translation(s),
+                "source_hash": compute_source_hash(s),
+                "validation_status": "needs_review",
+                "validation_errors": 123,
+            }
+        },
+    ):
+        resolved = resolve_scheme_language(s, "hi", bad_entry)
+        assert resolved.fields == extract_translatable_source(s)
+
+    assert "Ignoring malformed translation overlay entry" in caplog.text
 
 
 # 18 & 19. Partial status derivation + per-language & global coverage counts
