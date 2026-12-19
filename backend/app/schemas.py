@@ -48,3 +48,53 @@ class ApplicationCreate(BaseModel):
 
 class ApplicationStatusUpdate(BaseModel):
     status: Literal["Submitted", "Under Review", "Approved", "Rejected"]
+
+
+class SignupRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str | None = Field(default=None, max_length=255)
+    mobile_number: str | None = Field(default=None, max_length=25)
+    password: str = Field(min_length=1, max_length=256)
+    confirm_password: str = Field(min_length=1, max_length=256)
+    preferred_language: LangCode = "en"
+    age: int | None = Field(default=None, ge=1, le=120)
+    gender: str | None = Field(default=None, max_length=20)
+    state: str | None = Field(default=None, max_length=60)
+    district: str | None = Field(default=None, max_length=60)
+    occupation_category: str | None = Field(default=None, max_length=40)
+    annual_income_range: str | None = Field(default=None, max_length=40)
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1, max_length=256)
+    remember_me: bool = False
+
+
+class ForgotPasswordRequest(BaseModel):
+    identifier: str = Field(min_length=1, max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)
+    confirm_password: str = Field(min_length=1, max_length=256)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)
+    confirm_password: str = Field(min_length=1, max_length=256)
+
+
+class UserProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    email: str | None = Field(default=None, max_length=255)
+    mobile_number: str | None = Field(default=None, max_length=25)
+    preferred_language: LangCode | None = None
+    age: int | None = Field(default=None, ge=1, le=120)
+    gender: str | None = Field(default=None, max_length=20)
+    state: str | None = Field(default=None, max_length=60)
+    district: str | None = Field(default=None, max_length=60)
+    occupation_category: str | None = Field(default=None, max_length=40)
+    annual_income_range: str | None = Field(default=None, max_length=40)

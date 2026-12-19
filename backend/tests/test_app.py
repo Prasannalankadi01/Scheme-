@@ -88,13 +88,39 @@ def test_scheme_endpoints(client):
     assert client.post("/api/eligibility", json={"scheme_ids": []}).json() == []
 
 
-def test_upload_validation(client):
-    def upload(name, data):
-        return client.post("/api/documents/validate", files={"file": (name, data)})
+def _auth_headers(client, mobile: str = "9876543210") -> dict[str, str]:
+    resp = client.post(
+        "/api/auth/signup",
+        json={
+            "full_name": "Asha Rao",
+            "mobile_number": mobile,
+            "password": "StrongPass!123",
+            "confirm_password": "StrongPass!123",
+            "preferred_language": "en",
+        },
+    )
+    if resp.status_code == 409:
+        resp = client.post(
+            "/api/auth/login",
+            json={"identifier": mobile, "password": "StrongPass!123"},
+        )
+    assert resp.status_code in (200, 201), resp.text
+    return {"X-CSRF-Token": resp.json()["csrf_token"]}
 
+
+def test_upload_validation(client):
     writer, buffer = PdfWriter(), io.BytesIO()
     writer.add_blank_page(width=100, height=100)
     writer.write(buffer)
+
+    assert client.post("/api/documents/validate", files={"file": ("ok.pdf", buffer.getvalue())}).status_code == 401
+
+    headers = _auth_headers(client, "9876543210")
+    assert client.post("/api/documents/validate", files={"file": ("ok.pdf", buffer.getvalue())}).status_code == 403
+
+    def upload(name, data):
+        return client.post("/api/documents/validate", files={"file": (name, data)}, headers=headers)
+
     assert upload("ok.pdf", buffer.getvalue()).json()["status"] == "provided_not_verified"
     assert upload("note.txt", b"hello").status_code == 415
     assert upload("fake.pdf", b"not a pdf").status_code == 415
@@ -205,14 +231,20 @@ def test_live_master_catalog_browse_and_search(client, monkeypatch):
 
 
 def test_applications_save_track_and_pdf(client):
+    from fastapi.testclient import TestClient
     from pypdf import PdfReader
+    from app.main import app
+
+    with TestClient(app) as anon:
+        assert anon.get("/api/applications").status_code == 401
+    headers = _auth_headers(client, "9876543210")
 
     bad = client.post("/api/applications", json={
         "scheme_id": "demo-student",
         "eligibility_status": "eligible",
         "form_data": {"full_name": "Asha", "phone": "123", "aadhaar": "999"},
         "uploaded_docs": [],
-    })
+    }, headers=headers)
     assert bad.status_code == 422
 
     created = client.post("/api/applications", json={
@@ -227,7 +259,7 @@ def test_applications_save_track_and_pdf(client):
             "annual_income": 100000,
         },
         "uploaded_docs": [{"id": "identity", "name": "Identity proof", "filename": "id.pdf"}],
-    })
+    }, headers=headers)
     assert created.status_code == 201
     app_data = created.json()
     app_id = app_data["application_id"]
@@ -238,7 +270,7 @@ def test_applications_save_track_and_pdf(client):
     listed = client.get("/api/applications").json()
     assert any(a["application_id"] == app_id for a in listed)
 
-    patched = client.patch(f"/api/applications/{app_id}", json={"status": "Under Review"})
+    patched = client.patch(f"/api/applications/{app_id}", json={"status": "Under Review"}, headers=headers)
     assert patched.status_code == 200
     assert patched.json()["status"] == "Under Review"
 

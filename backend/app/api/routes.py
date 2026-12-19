@@ -7,7 +7,7 @@ import math
 import re
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from pypdf import PdfReader
 
@@ -31,6 +31,7 @@ from ..schemas import (
     EligibilityRequest,
     TranslateRequest,
 )
+from .auth import require_user
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
@@ -165,7 +166,10 @@ def check_eligibility(body: EligibilityRequest):
 
 
 @router.post("/documents/validate")
-async def validate_document(file: UploadFile = File(...)):
+async def validate_document(
+    file: UploadFile = File(...),
+    _current_user: dict = Depends(require_user),
+):
     """Checks that the upload is a readable PDF. Nothing is saved or sent anywhere."""
     limit = settings.max_upload_mb * 1024 * 1024
     try:
@@ -232,12 +236,15 @@ def _resolve_portal_urls(scheme: dict) -> tuple[str | None, str | None]:
 
 
 @router.get("/applications")
-def get_applications():
-    return list_applications()
+def get_applications(current_user: dict = Depends(require_user)):
+    return list_applications(current_user["id"])
 
 
 @router.post("/applications", status_code=201)
-def submit_application(body: ApplicationCreate):
+def submit_application(
+    body: ApplicationCreate,
+    current_user: dict = Depends(require_user),
+):
     scheme = get_or_404(body.scheme_id)
     form = dict(body.form_data)
     full_name = str(form.get("full_name") or "").strip()
@@ -272,20 +279,27 @@ def submit_application(body: ApplicationCreate):
         "applicant_name": full_name,
         "form_data": form,
         "uploaded_docs": [d.model_dump() for d in body.uploaded_docs],
-    })
+    }, user_id=current_user["id"])
 
 
 @router.patch("/applications/{application_id}")
-def change_application_status(application_id: str, body: ApplicationStatusUpdate):
-    updated = update_application_status(application_id, body.status)
+def change_application_status(
+    application_id: str,
+    body: ApplicationStatusUpdate,
+    current_user: dict = Depends(require_user),
+):
+    updated = update_application_status(application_id, body.status, current_user["id"])
     if not updated:
         raise HTTPException(404, "Application not found")
     return updated
 
 
 @router.get("/applications/{application_id}/pdf")
-def download_application_pdf(application_id: str):
-    record = get_application(application_id)
+def download_application_pdf(
+    application_id: str,
+    current_user: dict = Depends(require_user),
+):
+    record = get_application(application_id, current_user["id"])
     if not record:
         raise HTTPException(404, "Application not found")
     pdf_bytes = build_application_pdf(record)
