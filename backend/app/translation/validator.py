@@ -1,8 +1,19 @@
-"""Automated validation for multilingual scheme translations and back-translation signals."""
+"""Automated validation for multilingual scheme translations and back-translation signals.
+
+Number comparison trade-off (Stage B2):
+    Word-derived indefinite articles and the prose word "one" (e.g., English "one",
+    Telugu "ఒక", Hindi "एक", Punjabi "ਇੱਕ", Urdu "ایک", etc.) are ignored on BOTH
+    sides of number-multiset comparisons. Reason: Indian languages routinely render
+    English indefinite articles ("a" / "an") with word-derived "one" forms ("एक",
+    "ఒక", etc.), which caused repeated false rejections when English had "a" and no
+    number. Literal digits ("1" and native Unicode digits like "౧", "१", "১", "۱")
+    are NEVER ignored and remain strictly compared, as are number words >= 2.
+"""
 from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,10 +41,9 @@ for _start, _end in _DIGIT_RANGES:
     for _offset in range(10):
         _DIGIT_TRANS[ord(_start) + _offset] = str(_offset)
 
-# Common English number words -> canonical integer strings (standalone words)
+# Common English number words -> canonical integer strings (excluding word-derived "one"; see module docstring)
 _EN_NUMBER_WORDS: dict[str, str] = {
     "zero": "0",
-    "one": "1",
     "two": "2",
     "three": "3",
     "four": "4",
@@ -62,46 +72,100 @@ _EN_NUMBER_WORDS: dict[str, str] = {
     "ninety": "90",
 }
 
-# Common unambiguous Indic standalone number words mapped to canonical integer strings
+# Unambiguous Indic standalone number words >= 2 (and zero) across all 12 target languages.
+# Word-derived "1"/indefinite-article forms are intentionally excluded on both sides (see docstring).
 _INDIC_NUMBER_WORDS: dict[str, str] = {
-    # Telugu
-    "ఒక": "1", "ఒకటి": "1", "రెండు": "2", "మూడు": "3", "నాలుగు": "4", "ఐదు": "5",
+    # Telugu (te)
+    "సున్నా": "0", "రెండు": "2", "మూడు": "3", "నాలుగు": "4", "ఐదు": "5",
     "ఆరు": "6", "ఏడు": "7", "ఎనిమిది": "8", "తొమ్మిది": "9", "పది": "10",
-    # Hindi / Marathi
-    "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पाँच": "5", "पांच": "5",
-    "छह": "6", "सात": "7", "आठ": "8", "नौ": "9", "दस": "10",
-    "दोन": "2", "पाच": "5", "सहा": "6", "दहा": "10",
-    # Tamil
-    "ஒன்று": "1", "இரண்டு": "2", "மூன்று": "3", "நான்கு": "4", "ஐந்து": "5",
-    # Kannada
-    "ಒಂದು": "1", "ಎರಡು": "2", "ಮೂರು": "3", "ನಾಲ್ಕು": "4", "ಐದು": "5",
-    # Malayalam
-    "ഒന്ന്": "1", "രണ്ട്": "2", "മൂന്ന്": "3", "നാല്": "4", "അഞ്ച്": "5",
-    # Bengali / Assamese
-    "এক": "1", "দুই": "2", "তিন": "3", "চার": "4", "পাঁচ": "5",
-    # Gujarati
-    "બે": "2", "ત્રણ": "3", "ચાર": "4", "પાંચ": "5",
-    # Punjabi
-    "ਇੱਕ": "1", "ਦੋ": "2", "ਤਿੰਨ": "3", "ਚਾਰ": "4", "ਪੰਜ": "5",
-    # Odia
-    "ଏକ": "1", "ଦୁଇ": "2", "ତିନି": "3", "ଚାରି": "4", "ପାଞ୍ଚ": "5",
-    # Urdu
-    "ایک": "1", "دو": "2", "تین": "3", "چار": "4", "پانچ": "5",
+    # Hindi (hi) & Marathi (mr)
+    "शून्य": "0", "दो": "2", "तीन": "3", "चार": "4", "पाँच": "5", "पांच": "5",
+    "छह": "6", "छः": "6", "सात": "7", "आठ": "8", "नौ": "9", "दस": "10",
+    "दोन": "2", "पाच": "5", "सहा": "6", "नऊ": "9", "दहा": "10",
+    # Tamil (ta)
+    "பூஜ்ஜியம்": "0", "இரண்டு": "2", "மூன்று": "3", "நான்கு": "4", "ஐந்து": "5",
+    "ஆறு": "6", "ஏழு": "7", "எட்டு": "8", "ஒன்பது": "9", "பத்து": "10",
+    # Kannada (kn)
+    "ಸೊನ್ನೆ": "0", "ಎರಡು": "2", "ಮೂರು": "3", "ನಾಲ್ಕು": "4", "ಐದು": "5",
+    "ಆರು": "6", "ಏಳು": "7", "ಎಂಟು": "8", "ಒಂಬತ್ತು": "9", "ಹತ್ತು": "10",
+    # Malayalam (ml)
+    "പൂജ്യം": "0", "രണ്ട്": "2", "മൂന്ന്": "3", "നാല്": "4", "അഞ്ച്": "5",
+    "ആറ്": "6", "ഏഴ്": "7", "എട്ട്": "8", "ഒൻപത്": "9", "ഒമ്പത്": "9", "പത്ത്": "10",
+    # Bengali (bn) & Assamese (as)
+    "শূন্য": "0", "দুই": "2", "তিন": "3", "তিনি": "3", "চার": "4", "চাৰি": "4",
+    "পাঁচ": "5", "ছয়": "6", "ছয়": "6", "সাত": "7", "আট": "8", "আঠ": "8",
+    "নয়": "9", "নয়": "9", "দশ": "10", "দহ": "10",
+    # Gujarati (gu)
+    "શૂન્ય": "0", "બે": "2", "ત્રણ": "3", "ચાર": "4", "પાંચ": "5",
+    "છ": "6", "સાત": "7", "આઠ": "8", "નવ": "9", "દસ": "10",
+    # Punjabi (pa)
+    "ਸਿਫ਼ਰ": "0", "ਦੋ": "2", "ਤਿੰਨ": "3", "ਚਾਰ": "4", "ਪੰਜ": "5",
+    "ਛੇ": "6", "ਸੱਤ": "7", "ਅੱਠ": "8", "ਨੌਂ": "9", "ਨੌ": "9", "ਦਸ": "10",
+    # Odia (or)
+    "ଶୂନ୍ୟ": "0", "ଦୁଇ": "2", "ତିନି": "3", "ଚାରି": "4", "ପାଞ୍ଚ": "5",
+    "ଛଅ": "6", "ସାତ": "7", "ଆଠ": "8", "ନଅ": "9", "ଦଶ": "10",
+    # Urdu (ur)
+    "صفر": "0", "دو": "2", "تین": "3", "چار": "4", "پانچ": "5",
+    "چھ": "6", "سات": "7", "آٹھ": "8", "نو": "9", "دس": "10",
 }
 
 _CURRENCY_RE = re.compile(
     r"(₹|(?<![A-Za-z])Rs\.?(?![A-Za-z])|(?<![A-Za-z])INR(?![A-Za-z])"
-    r"|રૂ\.?|रु\.?|रुपये|రూ\.?|రు\.?|రూపాయలు|ரூ\.?|ರೂ\.?|രൂ\.?|টাকা|টকা|روپے)",
+    r"|రూ\.?|రు\.?|రూపాయలు|రుపాయలు"
+    r"|रु\.?|रुपये|रुपए|रुपया"
+    r"|ரூ\.?|ரூபாய்"
+    r"|ರೂ\.?|ರೂಪಾಯಿ"
+    r"|രൂ\.?|രൂപ"
+    r"|টাকা|টকা|(?<![\u0980-\u09FF])টা\.?(?![\u0980-\u09FF])"
+    r"|રૂ\.?|રૂપિયા"
+    r"|ਰੁ\.?|ਰੁਪਏ"
+    r"|ଟଙ୍କା|(?<![\u0B00-\u0B7F])ଟ\.?(?![\u0B00-\u0B7F])"
+    r"|روپے|روپیہ)",
     re.IGNORECASE,
 )
 _URL_RE = re.compile(r"https?://[^\s)\],\"'<>]+|(?:www\.)?[a-z0-9.-]+\.(?:gov|nic)\.in(?:/[^\s)\],\"'<>]*)?", re.IGNORECASE)
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(r"(?<!\d)(?:1800[-\s]?\d{3}[-\s]?\d{3,4}|155261|1930|(?:\+91[-\s]?)?[6-9]\d{9})(?!\d)")
 _YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _DATE_RE = re.compile(r"(?<!\d)\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?!\d)")
+# Note: use ASCII alphanumeric boundaries so Indic suffixes like OTPని or UIDAIతో match,
+# while arbitrary Latin words containing an acronym (e.g. foobarOTP) do NOT match.
 _ACRONYM_RE = re.compile(
-    r"\b(?:PM-[A-Z]{2,10}|AB-PMJAY|PMFBY|PMJAY|PMAY|PMUY|PMMY|PMVVY|MGNREGA|"
-    r"NRLM|DDUGKY|AICTE|UGC|NSAP|NSP|UDID|BOCW|APBOCWWB|MSME|DPIIT|SC|ST|OBC|EBC|DNT|BPL|AAY|SHG|KCC|UIDAI|OTP|CSC|IFSC)\b"
+    r"(?<![A-Za-z0-9])(?:PM-[A-Z]{2,10}|AB-PMJAY|PMFBY|PMJAY|PMAY|PMUY|PMMY|PMVVY|MGNREGA|"
+    r"NRLM|DDUGKY|AICTE|UGC|NSAP|NSP|UDID|BOCW|APBOCWWB|MSME|DPIIT|SC|ST|OBC|EBC|DNT|BPL|AAY|SHG|KCC|UIDAI|OTP|CSC|IFSC|VLE|DBT|KYC|NPCI|PFMS)(?![A-Za-z0-9])"
 )
+
+# Primary Indic/Arabic script Unicode ranges for mixed-script leakage checks
+_SCRIPT_RANGES: tuple[tuple[str, tuple[tuple[int, int], ...]], ...] = (
+    ("Telugu", ((0x0C00, 0x0C7F),)),
+    ("Devanagari", ((0x0900, 0x097F), (0xA8E0, 0xA8FF))),
+    ("Tamil", ((0x0B80, 0x0BFF),)),
+    ("Kannada", ((0x0C80, 0x0CFF),)),
+    ("Malayalam", ((0x0D00, 0x0D7F),)),
+    ("Bengali-Assamese", ((0x0980, 0x09FF),)),
+    ("Gujarati", ((0x0A80, 0x0AFF),)),
+    ("Gurmukhi", ((0x0A00, 0x0A7F),)),
+    ("Odia", ((0x0B00, 0x0B7F),)),
+    ("Arabic", ((0x0600, 0x06FF), (0x0750, 0x077F), (0x08A0, 0x08FF), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))),
+)
+
+_LANG_ALLOWED_SCRIPTS: dict[str, set[str]] = {
+    "te": {"Telugu"},
+    "hi": {"Devanagari"},
+    "mr": {"Devanagari"},
+    "ta": {"Tamil"},
+    "kn": {"Kannada"},
+    "ml": {"Malayalam"},
+    "bn": {"Bengali-Assamese"},
+    "as": {"Bengali-Assamese"},
+    "gu": {"Gujarati"},
+    "pa": {"Gurmukhi"},
+    "or": {"Odia"},
+    "ur": {"Arabic"},
+}
+
+_PERMITTED_COMMON_LATIN = {"rs", "inr", "ekyc", "e-kyc", "id", "sl", "no", "http", "https"}
+_QUOTED_PHRASE_RE = re.compile(r"\"([^\"]{2,120})\"|'([^']{2,120})'|“([^”]{2,120})”|‘([^’]{2,120})’")
 
 _EN_NEGATION_RE = re.compile(r"\b(?:not|no|never|without|excluding|except|unless|neither|nor|ineligible|disqualified)\b", re.IGNORECASE)
 _INDIC_NEGATION_TOKENS = (
@@ -127,13 +191,23 @@ def normalize_digits(text: str) -> str:
     return text.translate(_DIGIT_TRANS)
 
 
+_NUMBER_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9,])\d[\d,]*(?:\.\d+)?(?![A-Za-z0-9])"
+    r"|(?<!\d)(?<![,])\d{1,3}(?:,\d{2,3})+(?:\.\d+)?"
+    r"|(?<![A-Za-z0-9,])\d+(?=[A-Z][a-z]+)"
+)
+
+
 def extract_number_multiset(text: str, *, include_words: bool = True) -> Counter[str]:
-    """Extract normalized numeric tokens (ASCII, Indic digits, optional number words) as a multiset."""
+    """Extract normalized numeric tokens (ASCII, Indic digits, table-concatenated numbers, number words >= 2)."""
     norm = normalize_digits(text)
     counts: Counter[str] = Counter()
 
-    # Match numbers with optional Indian/Western comma grouping and decimals (e.g. 2,50,000 or 5.5)
-    for match in re.finditer(r"(?<![A-Za-z0-9])\d[\d,]*(?:\.\d+)?(?![A-Za-z0-9])", norm):
+    # Match standard numbers, comma-grouped numbers glued to words (e.g. courses10,000/-),
+    # and table-concatenated prefixes before TitleCase headings (e.g. 1Group),
+    # while skipping partial slices inside comma numbers (e.g. never match '000' of '10,000')
+    # and skipping ordinals (1st/2nd) or uppercase codes (80C/80CCD).
+    for match in _NUMBER_PATTERN.finditer(norm):
         raw = match.group(0).replace(",", "")
         if "." in raw:
             raw = raw.rstrip("0").rstrip(".") or "0"
@@ -173,12 +247,99 @@ def _has_currency(text: str) -> bool:
     return bool(_CURRENCY_RE.search(text))
 
 
+def _detect_script_name(ch: str) -> str | None:
+    cp = ord(ch)
+    for script_name, ranges in _SCRIPT_RANGES:
+        for lo, hi in ranges:
+            if lo <= cp <= hi:
+                return script_name
+    return None
+
+
+def check_mixed_script(
+    field_label: str,
+    src_text: str,
+    dst_text: str,
+    lang: str,
+    *,
+    scheme_name: str = "",
+) -> list[str]:
+    """Detect foreign Indic/Arabic script letters and unauthorized Latin words in target-language running text."""
+    if lang not in _LANG_ALLOWED_SCRIPTS or not dst_text.strip():
+        return []
+
+    errors: list[str] = []
+    allowed_scripts = _LANG_ALLOWED_SCRIPTS[lang]
+
+    # 1. Check Unicode letters ('L*' category) in foreign Indic/Arabic script blocks.
+    # Punctuation such as Devanagari Danda ('।', U+0964) is category 'Po' and stays allowed.
+    foreign_scripts: Counter[str] = Counter()
+    for ch in dst_text:
+        if not unicodedata.category(ch).startswith("L"):
+            continue
+        script = _detect_script_name(ch)
+        if script and script not in allowed_scripts:
+            foreign_scripts[script] += 1
+    if foreign_scripts:
+        joined = ", ".join(f"{k}({v})" for k, v in sorted(foreign_scripts.items()))
+        errors.append(f"{field_label}: foreign script leakage detected ({joined}) in {lang!r} text")
+
+    # 2. Check Latin tokens: permit ONLY URLs/emails, Step <number> titles, quoted source labels,
+    # official acronyms/abbreviations, official scheme name tokens, and Rs/INR.
+    cleaned = _URL_RE.sub(" ", dst_text)
+    cleaned = _EMAIL_RE.sub(" ", cleaned)
+
+    if field_label.endswith(".title") and re.match(r"^\s*Step\s+\d+\b", cleaned):
+        cleaned = re.sub(r"^\s*Step\b", " ", cleaned)
+
+    src_lower = src_text.lower()
+    for qm in _QUOTED_PHRASE_RE.finditer(dst_text):
+        phrase = next((g for g in qm.groups() if g), "")
+        if phrase and phrase.lower() in src_lower:
+            cleaned = cleaned.replace(phrase, " ")
+
+    src_name_tokens = {t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", scheme_name or "")}
+    src_acronyms = {m.group(0) for m in _ACRONYM_RE.finditer(src_text)}
+    src_all_caps = {
+        tok
+        for tok in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", src_text + " " + (scheme_name or ""))
+        if re.fullmatch(r"[A-Z][A-Z0-9-]{1,}", tok)
+    }
+    permitted_upper_acronyms = src_acronyms | src_all_caps
+    if scheme_name and scheme_name.lower() in dst_text.lower():
+        cleaned = re.sub(re.escape(scheme_name), " ", cleaned, flags=re.IGNORECASE)
+
+    unauthorized_latin: list[str] = []
+    for tok in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", cleaned):
+        tok_low = tok.lower()
+        if tok_low in _PERMITTED_COMMON_LATIN:
+            continue
+        if tok in permitted_upper_acronyms or _ACRONYM_RE.fullmatch(tok):
+            continue
+        if field_label == "name" and tok_low in src_name_tokens:
+            continue
+        # Allow standalone scheme-name acronyms/words only when exact uppercase/hyphenated acronym in source
+        if re.fullmatch(r"[A-Z]{2,}(?:-[A-Z0-9]+)*", tok) and tok_low in (src_lower + " " + (scheme_name or "").lower()):
+            continue
+        # Reject single-letter Latin noise or arbitrary English words (including words containing an acronym like foobarOTP)
+        unauthorized_latin.append(tok)
+
+    if unauthorized_latin:
+        sample = ", ".join(dict.fromkeys(unauthorized_latin[:5]))
+        errors.append(f"{field_label}: unauthorized Latin text in {lang!r} running text ({sample})")
+
+    return errors
+
+
 def _compare_pair(
     field_label: str,
     src_text: str,
     dst_text: str,
     errors: list[str],
     warnings: list[str],
+    *,
+    lang: str = "en",
+    scheme_name: str = "",
 ) -> None:
     if not src_text.strip():
         return
@@ -223,6 +384,8 @@ def _compare_pair(
             if dst_acronyms[acr] < cnt:
                 errors.append(f"{field_label}: official acronym {acr!r} missing or altered")
 
+    errors.extend(check_mixed_script(field_label, src_text, dst_text, lang, scheme_name=scheme_name))
+
     # Polarity & negation checks (eligibility/benefit critical)
     src_neg = len(_EN_NEGATION_RE.findall(src_text))
     dst_neg = sum(dst_text.count(tok) for tok in _INDIC_NEGATION_TOKENS) + len(_EN_NEGATION_RE.findall(dst_text))
@@ -258,13 +421,14 @@ def validate_scheme_translation(
 
     # Check scheme ID preservation if explicitly embedded in scalar text
     scheme_id = str(scheme.get("id") or "")
+    scheme_name = str(src.get("name") or "")
 
     for key in ("name", "summary", "description", "benefit", "benefits_full", "eligibility_text"):
         src_val = str(src.get(key) or "")
         if not src_val.strip():
             continue
         dst_val = str(translated_fields.get(key) or "")
-        _compare_pair(key, src_val, dst_val, errors, warnings)
+        _compare_pair(key, src_val, dst_val, errors, warnings, lang=lang, scheme_name=scheme_name)
         if scheme_id and scheme_id in src_val and scheme_id not in dst_val:
             errors.append(f"{key}: scheme ID {scheme_id!r} missing from translation")
 
@@ -283,7 +447,15 @@ def validate_scheme_translation(
                 errors.append(f"documents: unexpected document IDs {extra_ids}")
             for doc_id, s_doc in src_docs.items():
                 if doc_id in dst_docs_raw:
-                    _compare_pair(f"documents[{doc_id}]", s_doc, str(dst_docs_raw[doc_id] or ""), errors, warnings)
+                    _compare_pair(
+                        f"documents[{doc_id}]",
+                        s_doc,
+                        str(dst_docs_raw[doc_id] or ""),
+                        errors,
+                        warnings,
+                        lang=lang,
+                        scheme_name=scheme_name,
+                    )
 
     # Steps count and order preserved
     src_steps: list[dict[str, str]] = src["steps"]
@@ -298,8 +470,24 @@ def validate_scheme_translation(
                 if not isinstance(d_step, dict):
                     errors.append(f"steps[{idx}]: expected object with title and detail")
                     continue
-                _compare_pair(f"steps[{idx}].title", s_step["title"], str(d_step.get("title") or ""), errors, warnings)
-                _compare_pair(f"steps[{idx}].detail", s_step["detail"], str(d_step.get("detail") or ""), errors, warnings)
+                _compare_pair(
+                    f"steps[{idx}].title",
+                    s_step["title"],
+                    str(d_step.get("title") or ""),
+                    errors,
+                    warnings,
+                    lang=lang,
+                    scheme_name=scheme_name,
+                )
+                _compare_pair(
+                    f"steps[{idx}].detail",
+                    s_step["detail"],
+                    str(d_step.get("detail") or ""),
+                    errors,
+                    warnings,
+                    lang=lang,
+                    scheme_name=scheme_name,
+                )
 
     # Demo rules (if present)
     src_rules: dict[str, str] = src["rules"]
@@ -310,7 +498,15 @@ def validate_scheme_translation(
             errors.append(f"rules: missing rule IDs {missing_r}")
         for r_id, r_cond in src_rules.items():
             if r_id in dst_rules_raw:
-                _compare_pair(f"rules[{r_id}]", r_cond, str(dst_rules_raw[r_id] or ""), errors, warnings)
+                _compare_pair(
+                    f"rules[{r_id}]",
+                    r_cond,
+                    str(dst_rules_raw[r_id] or ""),
+                    errors,
+                    warnings,
+                    lang=lang,
+                    scheme_name=scheme_name,
+                )
 
     valid = len(errors) == 0
     return ValidationResult(

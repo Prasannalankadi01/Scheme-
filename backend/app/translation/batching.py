@@ -98,6 +98,7 @@ def plan_language_batches(
     languages: tuple[str, ...] | list[str] = TARGET_LANGUAGES,
     model_id: str = "gemini-3.1-flash-lite",
     config_path: str | None = None,
+    max_langs_per_batch: int | None = None,
 ) -> BatchPlan:
     """Pack target languages into the fewest batches <= effective_safe_budget."""
     cfg = load_pricing_config(config_path)
@@ -138,7 +139,10 @@ def plan_language_batches(
             need = per_lang_toks[lang]
             placed = False
             for idx, cur_sum in enumerate(packed_sums):
-                if cur_sum + need <= effective:
+                under_count = (
+                    max_langs_per_batch is None or len(packed_bins[idx]) < max_langs_per_batch
+                )
+                if under_count and cur_sum + need <= effective:
                     packed_bins[idx].append(lang)
                     packed_sums[idx] += need
                     placed = True

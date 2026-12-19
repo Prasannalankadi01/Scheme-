@@ -76,6 +76,24 @@ def _valid_te_translation(scheme: dict[str, Any] | None = None) -> dict[str, Any
     }
 
 
+def _valid_hi_translation(scheme: dict[str, Any] | None = None) -> dict[str, Any]:
+    _ = scheme
+    return {
+        "name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN) (प्रधानमंत्री किसान)",
+        "summary": "किसानों को ₹2,000 की 3 किस्तों में प्रति वर्ष ₹6,000 की आय सहायता।",
+        "description": "किसानों को ₹2,000 की 3 किस्तों में प्रति वर्ष ₹6,000 की आय सहायता।",
+        "benefit": "DBT के माध्यम से प्रति वर्ष ₹6,000 और हर 4 महीने में ₹2,000। https://pmkisan.gov.in देखें।",
+        "benefits_full": "DBT के माध्यम से प्रति वर्ष ₹6,000 और हर 4 महीने में ₹2,000। https://pmkisan.gov.in देखें।",
+        "eligibility_text": "2025 में खेती योग्य भूमि वाले किसान परिवारों (3 किस्तों तक) पर PM-KISAN लागू है।",
+        "documents": {"doc-1": "आधार कार्ड", "doc-2": "भूमि अभिलेख"},
+        "steps": [
+            {"title": "Step 1", "detail": "https://pmkisan.gov.in पोर्टल पर जाएं।"},
+            {"title": "Step 2", "detail": "155261 पर कॉल करें या आधार जमा करें।"},
+        ],
+        "rules": {},
+    }
+
+
 class MockTranslationClient:
     """Mock Gemini client returning configurable JSON responses and usage metadata."""
 
@@ -89,6 +107,8 @@ class MockTranslationClient:
         model_id: str,
         prompt: str,
         lowest_thinking_level: str | None,
+        max_output_tokens: int | None = None,
+        timeout: float | None = None,
     ) -> ClientCallResponse:
         idx = len(self.calls) + 1
         self.calls.append({
@@ -96,6 +116,8 @@ class MockTranslationClient:
             "model_id": model_id,
             "prompt": prompt,
             "lowest_thinking_level": lowest_thinking_level,
+            "max_output_tokens": max_output_tokens,
+            "timeout": timeout,
         })
         return self.responder(idx, model_id, prompt, lowest_thinking_level)
 
@@ -263,7 +285,7 @@ def test_11_resume_from_existing_overlay(tmp_path: Path):
 
     client = MockTranslationClient(
         lambda idx, m, p, t: ClientCallResponse(
-            text=json.dumps({"hi": _valid_te_translation(s)}),
+            text=json.dumps({"hi": _valid_hi_translation(s)}),
             usage_metadata={"input_tokens": 100, "output_tokens": 200},
         )
     )
@@ -631,16 +653,17 @@ def test_21_and_22_review_approve_reject_notes_and_timestamps(tmp_path: Path, mo
 # 23. Missing-language retry requests ONLY the missing languages
 def test_23_missing_language_retry_requests_only_missing(tmp_path: Path):
     s = _sample_scheme()
-    tr = _valid_te_translation(s)
+    tr_te = _valid_te_translation(s)
+    tr_hi = _valid_hi_translation(s)
 
     def responder(call_idx: int, model_id: str, prompt: str, thinking: str | None):
         if call_idx == 1:
             # Deliberately omit 'hi' from response
-            return ClientCallResponse(text=json.dumps({"te": tr}))
+            return ClientCallResponse(text=json.dumps({"te": tr_te}))
         # Second call MUST request only ['hi'], not 'te'
         header = prompt.split("ENGLISH SOURCE:")[0]
         assert '"hi"' in header and '"te"' not in header
-        return ClientCallResponse(text=json.dumps({"hi": tr}))
+        return ClientCallResponse(text=json.dumps({"hi": tr_hi}))
 
     client = MockTranslationClient(responder)
     res = run_translation_pipeline(
@@ -655,22 +678,31 @@ def test_23_missing_language_retry_requests_only_missing(tmp_path: Path):
     assert res.coverage_report["schemes"][0]["per_language"]["hi"] == "translated"
 
 
-# 24. API cap including retries
+# 24. API cap including 429 retries (non-429 malformed/error is not retried blindly)
 def test_24_api_cap_including_retries(tmp_path: Path):
     s = _sample_scheme()
-    client = MockTranslationClient(lambda *a, **k: ClientCallResponse(text="not json"))
+
+    class Http429Error(RuntimeError):
+        status_code = 429
+
+    def fail_429(*a, **k):
+        raise Http429Error("429 RESOURCE_EXHAUSTED")
+
+    client = MockTranslationClient(fail_429)
     res = run_translation_pipeline(
         schemes=[s],
         languages=["te"],
         overlay_dir=tmp_path,
         model_id="gemini-3.1-flash-lite",
-        max_api_calls=2,
-        max_api_retries=5,
+        max_api_calls=1,
+        max_429_retries=2,
+        retry_429_backoff_seconds=0.0,
+        sleep_fn=lambda _: None,
         client=client,
     )
-    assert len(client.calls) == 2
+    assert len(client.calls) == 1
     assert res.stopped_due_to_budget is True
-    assert res.cost_report["total_calls"] == 2
+    assert res.cost_report["total_calls"] == 1
 
 
 # 25. API cap including back-translation
@@ -808,3 +840,462 @@ def test_28_standard_price_cost_reporting():
     munk = next(m for m in rep["by_model"] if m["model_id"] == "gemini-unknown-preview")
     assert munk["pricing_verified"] is False
     assert munk["measured_cost_usd"]["total"] == "unverified"
+
+
+# ---------------------------------------------------------------------------
+# Stage B2 Mocked Client & Validator Golden Tests (zero live API calls)
+# ---------------------------------------------------------------------------
+
+
+def test_29_gemini_client_thinking_config_max_tokens_and_timeout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    import langchain_google_genai
+    from types import SimpleNamespace
+    from app.translation.translator import GeminiTranslationClient
+
+    captured_kwargs: list[dict[str, Any]] = []
+
+    class DummyChat:
+        def __init__(self, **kwargs: Any) -> None:
+            captured_kwargs.append(kwargs)
+
+        def invoke(self, prompt: str) -> Any:
+            return SimpleNamespace(
+                content='{"te": {"name": "test"}}',
+                usage_metadata={"input_tokens": 10, "output_tokens": 20},
+                response_metadata={},
+            )
+
+    monkeypatch.setattr(langchain_google_genai, "ChatGoogleGenerativeAI", DummyChat)
+
+    # Default timeout is 180s; thinking_config passes {"thinking_level": ...}
+    cli = GeminiTranslationClient(api_key="AIzaFakeTestKeyForMockOnly")
+    cli.generate_json(
+        model_id="gemini-3.5-flash-lite",
+        prompt="hello",
+        lowest_thinking_level="minimal",
+        max_output_tokens=23592,
+    )
+    assert captured_kwargs[0]["timeout"] == 180
+    assert captured_kwargs[0]["max_output_tokens"] == 23592
+    assert captured_kwargs[0]["thinking_config"] == {"thinking_level": "minimal"}
+    assert "thinking_level" not in captured_kwargs[0]
+
+    # Configurable timeout overrides default
+    cli_custom = GeminiTranslationClient(api_key="AIzaFakeTestKeyForMockOnly", timeout=95)
+    cli_custom.generate_json(
+        model_id="gemini-3.8-flash",
+        prompt="hello",
+        lowest_thinking_level="low",
+        max_output_tokens=23592,
+        timeout=210,
+    )
+    assert captured_kwargs[1]["timeout"] == 210
+    assert captured_kwargs[1]["max_output_tokens"] == 23592
+    assert captured_kwargs[1]["thinking_config"] == {"thinking_level": "low"}
+
+    # Pipeline passes max_output_tokens == effective_safe_budget & default timeout == 180
+    s = _sample_scheme()
+    mock = MockTranslationClient(
+        lambda *a, **k: ClientCallResponse(text=json.dumps({"te": _valid_te_translation(s)}))
+    )
+    res = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path,
+        model_id="gemini-3.5-flash-lite",
+        client=mock,
+    )
+    assert len(mock.calls) == 1
+    assert mock.calls[0]["max_output_tokens"] == int(65536 * 0.40 * 0.90)
+    assert mock.calls[0]["timeout"] == 180
+    assert res.effective_request_params["max_output_tokens"] == int(65536 * 0.40 * 0.90)
+    assert res.effective_request_params["timeout_seconds"] == 180
+    assert res.effective_request_params["thinking_config"] == {"thinking_level": "minimal"}
+
+
+def test_30_timeout_splits_batches_recursively_without_identical_retry(tmp_path: Path):
+    s = _sample_scheme()
+
+    class DeadlineError(RuntimeError):
+        code = 504
+
+    seen_batches: list[list[str]] = []
+
+    def responder(call_idx: int, model_id: str, prompt: str, thinking: str | None):
+        # Extract target languages from prompt header
+        import re as _re
+        header = prompt.split("ENGLISH SOURCE:")[0]
+        m = _re.search(r"keyed by exact language code:\s*(\[[^\]]+\])", header)
+        assert m is not None, f"Could not parse target languages from prompt header: {header}"
+        requested = json.loads(m.group(1))
+        seen_batches.append(requested)
+        # Fail 12-lang parent AND first 6-lang child with 504 -> must split 12 -> [6, 6], first 6 -> [3, 3]
+        if len(requested) == 12:
+            raise DeadlineError("504 DEADLINE_EXCEEDED")
+        if len(requested) == 6 and requested[0] == "te":
+            raise TimeoutError("Request timed out")
+        # Succeed for 3-lang and second 6-lang child
+        out = {}
+        for l in requested:
+            out[l] = _valid_te_translation(s) if l == "te" else _valid_hi_translation(s)
+        return ClientCallResponse(
+            text=json.dumps(out),
+            usage_metadata={"input_tokens": 100, "output_tokens": 200},
+        )
+
+    client = MockTranslationClient(responder)
+    res = run_translation_pipeline(
+        schemes=[s],
+        languages=list(TARGET_LANGUAGES),
+        overlay_dir=tmp_path,
+        model_id="gemini-3.8-flash",
+        max_api_calls=10,
+        client=client,
+    )
+    # Call 1: 12 langs (504) -> split [6, 6]
+    # Call 2: 6 langs [te..bn] (timeout) -> split [3, 3]
+    # Call 3: 3 langs [te, hi, ta] (ok)
+    # Call 4: 3 langs [kn, ml, bn] (ok)
+    # Call 5: 6 langs [mr..as] (ok)
+    assert [len(b) for b in seen_batches] == [12, 6, 3, 3, 6]
+    assert seen_batches.count(list(TARGET_LANGUAGES)) == 1  # never resent identical 12-lang request
+    assert res.cost_report["total_calls"] == 5
+    calls = res.cost_report["calls"]
+    assert calls[0]["status"] == "error" and calls[0]["http_status"] == 504 and calls[0]["split_triggered"] is True
+    assert calls[1]["parent_call_number"] == 1 and calls[1]["batch_role"] == "child" and calls[1]["split_triggered"] is True
+    assert calls[2]["parent_call_number"] == 2 and calls[2]["batch_role"] == "child" and calls[2]["status"] == "ok"
+    # Verify max_output_tokens & default timeout 180 passed on every request
+    for c in client.calls:
+        assert c["max_output_tokens"] == int(65536 * 0.40 * 0.90)
+        assert c["timeout"] == 180
+
+
+def test_31_budget_stops_unaffordable_split_and_reports_unfinished(tmp_path: Path):
+    s = _sample_scheme()
+
+    def always_timeout(*a, **k):
+        raise TimeoutError("504 DEADLINE_EXCEEDED")
+
+    client = MockTranslationClient(always_timeout)
+    # Budget=2: Call 1 uses 1 call (12 langs) and times out. Remaining=1 < 2 children needed for split -> STOP!
+    res = run_translation_pipeline(
+        schemes=[s],
+        languages=list(TARGET_LANGUAGES),
+        overlay_dir=tmp_path,
+        model_id="gemini-3.8-flash",
+        max_api_calls=2,
+        client=client,
+    )
+    assert len(client.calls) == 1
+    assert res.cost_report["total_calls"] == 1
+    assert res.stopped_due_to_budget is True
+    assert set(res.unfinished_languages[s["id"]]) == set(TARGET_LANGUAGES)
+
+
+def test_32_http_429_single_delayed_retry_and_no_blind_retry_on_400(tmp_path: Path):
+    s = _sample_scheme()
+    sleeps: list[float] = []
+
+    class Http429Error(RuntimeError):
+        status_code = 429
+
+    class Http400Error(RuntimeError):
+        status_code = 400
+
+    # 1. Single delayed retry succeeds on 2nd call
+    def succeed_on_retry(call_idx: int, *a):
+        if call_idx == 1:
+            raise Http429Error("429 RESOURCE_EXHAUSTED")
+        return ClientCallResponse(text=json.dumps({"te": _valid_te_translation(s)}))
+
+    res_ok = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "ok",
+        model_id="gemini-3.5-flash-lite",
+        retry_429_backoff_seconds=2.5,
+        max_429_retries=1,
+        sleep_fn=sleeps.append,
+        client=MockTranslationClient(succeed_on_retry),
+    )
+    assert sleeps == [2.5]
+    assert res_ok.cost_report["total_calls"] == 2
+    assert res_ok.cost_report["calls"][1]["retried"] is True
+
+    # 2. If retry also gets 429, stop at 2 calls total (at most 1 retry)
+    sleeps2: list[float] = []
+    client_fail = MockTranslationClient(lambda *a: (_ for _ in ()).throw(Http429Error("429")))
+    res_fail = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "fail429",
+        model_id="gemini-3.5-flash-lite",
+        retry_429_backoff_seconds=1.5,
+        max_429_retries=1,
+        sleep_fn=sleeps2.append,
+        client=client_fail,
+    )
+    assert sleeps2 == [1.5]
+    assert len(client_fail.calls) == 2
+    assert res_fail.unfinished_languages[s["id"]] == ["te"]
+
+    # 3. Other errors (HTTP 400 / malformed JSON) are NOT retried blindly
+    client_400 = MockTranslationClient(lambda *a: (_ for _ in ()).throw(Http400Error("400 Bad Request")))
+    res_400 = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "fail400",
+        model_id="gemini-3.5-flash-lite",
+        client=client_400,
+    )
+    assert len(client_400.calls) == 1
+    assert res_400.unfinished_languages[s["id"]] == ["te"]
+
+
+def test_33_reasoning_tokens_unavailable_never_zero_and_errors_hide_keys(tmp_path: Path):
+    s = _sample_scheme()
+    ledger = ApiCallLedger(max_api_calls=5)
+    r = ledger.reserve_call(
+        model_id="gemini-3.5-flash-lite",
+        purpose="translate",
+        scheme_id="s1",
+        languages=["te"],
+        retry_index=0,
+        estimated_input_tokens=100,
+        estimated_output_tokens=200,
+    )
+    ledger.record_measurement(r, {"input_tokens": 90, "output_tokens": 180})
+    rep = compute_cost_report(ledger)
+    assert rep["calls"][0]["measured_thinking_tokens"] == "unavailable"
+    assert rep["by_model"][0]["measured_thinking_tokens"] == "unavailable"
+
+    # Simulated API error containing key substring must be redacted cleanly
+    def leak_error(*a, **k):
+        raise RuntimeError("HTTP 500 x-goog-api-key=AIzaSuperSecretLeaked999 failed")
+
+    res = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path,
+        model_id="gemini-3.5-flash-lite",
+        client=MockTranslationClient(leak_error),
+    )
+    dumped = json.dumps(res.cost_report) + json.dumps(res.failed_requests)
+    assert "AIzaSuperSecretLeaked999" not in dumped
+
+
+def test_34_mixed_script_rejects_stage_b_devanagari_in_telugu_and_unauthorized_latin():
+    s = {
+        "id": "hf-pm-kisan",
+        "name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+        "summary": "With a view to provide income support to all landholding farmers' families, Central Sector Scheme PM-KISAN.",
+        "description": "",
+        "benefit": "Financial assistance of ₹6,000 per year.",
+        "benefits_full": "",
+        "source_meta": {"eligibility_text": "All landholding farmers' families are eligible."},
+        "documents": [{"id": "doc-1", "name": "Aadhaar Card."}],
+        "steps": [
+            {"title": "Step 1", "detail": 'Click "New Farmer Registration" on https://pmkisan.gov.in.'},
+        ],
+    }
+
+    # Exact Stage B Telugu excerpt with Devanagari leakage: 'సాగుयोग्यమైన'
+    leaked = {
+        "name": "ప్రధాన మంత్రి కిసాన్ సమ్మాన్ నిధి (PM-KISAN)",
+        "summary": "దేశంలోని సాగుयोग्यమైన భూమి ఉన్న రైతు కుటుంబాలకు PM-KISAN ఆదాయ మద్దతు.",
+        "benefit": "సంవత్సరానికి ₹6,000 ఆర్థిక సహాయం.",
+        "eligibility_text": "తమ పేరిట భూమి ఉన్న రైతు కుటుంబాలు అర్హులు.",
+        "documents": {"doc-1": "ఆధార్ కార్డ్."},
+        "steps": [{"title": "Step 1", "detail": 'https://pmkisan.gov.in లో "New Farmer Registration" క్లిక్ చేయండి.'}],
+    }
+    res_leak = validate_scheme_translation(s, "te", leaked)
+    assert res_leak.valid is False
+    assert res_leak.status == "needs_review"
+    assert any("foreign script leakage detected (Devanagari" in e for e in res_leak.errors)
+
+    # Clean Telugu with permitted quoted button label, URL, Step 1, and PM-KISAN acronym passes
+    clean = dict(leaked)
+    clean["summary"] = "దేశంలోని సాగుయోగ్యమైన భూమి ఉన్న రైతు కుటుంబాలకు PM-KISAN ఆదాయ మద్దతు."
+    res_clean = validate_scheme_translation(s, "te", clean)
+    assert res_clean.valid is True, res_clean.errors
+
+    # Unauthorized ordinary English word inside Telugu running text fails
+    latin_leak = dict(clean)
+    latin_leak["eligibility_text"] = "తమ పేరిట farmer భూమి ఉన్న కుటుంబాలు అర్హులు."
+    res_latin = validate_scheme_translation(s, "te", latin_leak)
+    assert res_latin.valid is False
+    assert any("unauthorized Latin text" in e for e in res_latin.errors)
+
+
+def test_35_word_derived_one_ignored_on_both_sides_but_digit_1_strict():
+    demo = json.loads(DEMO_PATH.read_text(encoding="utf-8"))
+    farmer = next(r for r in demo if r["id"] == "demo-farmer")
+
+    # Stage B golden Telugu 'ఒక రైతు' for English 'Applicant is a farmer' must be ACCEPTED
+    tr_ok = {
+        "name": "డెమో రైతు పెట్టుబడి సహాయం (DEMO Farmer Input Assistance)",
+        "summary": "రైతులకు నమూనా కాలానుగుణ మద్దతు.",
+        "benefit": "నమూనా పెట్టుబడి వ్యయ మద్దతు.",
+        "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "land": "భూమి యాజమాన్య రికార్డు",
+            "residence": "నివాస ధ్రువీకరణ పత్రం",
+            "bank": "బ్యాంకు పాస్‌బుక్ (మొదటి పేజీ)",
+        },
+        "steps": [
+            {"title": "అర్హతను తనిఖీ చేయండి", "detail": "అధికారిక మార్గదర్శకాలలోని ప్రతి షరతును నిర్ధారించండి."},
+            {"title": "పత్రాలను సేకరించండి", "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన కాపీలను ఉంచుకోండి."},
+            {"title": "దరఖాస్తును సమర్పించండి", "detail": "అసలు పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."},
+            {"title": "రశీదును భద్రపరుచుకోండి", "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను నమోదు చేసుకోండి."},
+        ],
+        "rules": {
+            "demo-farmer-r1": "దరఖాస్తుదారు ఒక రైతు అయి ఉండాలి",
+            "demo-farmer-r2": "వయస్సు 18 సంవత్సరాలు లేదా అంతకంటే ఎక్కువ",
+            "demo-farmer-r9": "ఆంధ్రప్రదేశ్ నివాసి అయి ఉండాలి",
+        },
+    }
+    res_ok = validate_scheme_translation(farmer, "te", tr_ok)
+    assert res_ok.valid is True, res_ok.errors
+
+    # Literal digit '1' in English MUST NOT be dropped or replaced by word 'ఒక'
+    s_num = _sample_scheme()
+    s_num["summary"] = "Support in 1 installment of ₹6,000 for 3 years."
+    tr_drop_digit_1 = _valid_te_translation(s_num)
+    tr_drop_digit_1["summary"] = "3 సంవత్సరాలకు ₹6,000 ఒక వాయిదాలో మద్దతు."
+    res_drop = validate_scheme_translation(s_num, "te", tr_drop_digit_1)
+    assert res_drop.valid is False
+    assert any("number multiset mismatch" in e for e in res_drop.errors)
+
+    # Literal digit '1' added in Telugu when English only had 'a' MUST be rejected
+    tr_bad_digit = json.loads(json.dumps(tr_ok))
+    tr_bad_digit["rules"]["demo-farmer-r1"] = "దరఖాస్తుదారు 1 రైతు అయి ఉండాలి"
+    res_added_digit = validate_scheme_translation(farmer, "te", tr_bad_digit)
+    assert res_added_digit.valid is False
+
+    # Hindi 'एक', Punjabi 'ਇੱਕ', Urdu 'ایک' for 'Applicant is a farmer' also accepted
+    from app.translation.validator import _compare_pair
+    for l_code, phrase in [
+        ("hi", "आवेदक एक किसान होना चाहिए"),
+        ("pa", "ਬਿਨੈਕਾਰ ਇੱਕ ਕਿਸਾਨ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ"),
+        ("ur", "درخواست گزار ایک کسان ہونا چاہیے"),
+    ]:
+        errs_l: list[str] = []
+        _compare_pair("rules[demo-farmer-r1]", "Applicant is a farmer", phrase, errs_l, [], lang=l_code)
+        assert errs_l == [], f"Failed for {l_code}: {errs_l}"
+
+
+def test_36_assamese_four_and_all_12_language_number_words():
+    s = _sample_scheme()
+    s["summary"] = "₹6,000 in 3 installments of ₹2,000 every four months."
+    s["description"] = s["summary"]
+    s["benefit"] = "Six months validity and ten benefits."
+    s["benefits_full"] = "Six months validity and ten benefits."
+    tr_as = {
+        "name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+        "summary": "প্ৰতি চাৰি মাহত ₹2,000/- কৈ 3 টা সমান কিস্তিত ₹6,000/-।",
+        "description": "প্ৰতি চাৰি মাহত ₹2,000/- কৈ 3 টা সমান কিস্তিত ₹6,000/-।",
+        "benefit": "ছয় মাহৰ বৈধতা আৰু দহটা সুবিধা।",
+        "benefits_full": "ছয় মাহৰ বৈধতা আৰু দহটা সুবিধা।",
+        "eligibility_text": "2025 চনত 3 বাৰ PM-KISAN লাভ।",
+        "documents": {"doc-1": "আধাৰ কাৰ্ড", "doc-2": "মাটিৰ নথি"},
+        "steps": [
+            {"title": "Step 1", "detail": "https://pmkisan.gov.in চাব।"},
+            {"title": "Step 2", "detail": "155261 নম্বৰত কল কৰক।"},
+        ],
+    }
+    tr_as["benefit"] = "ছয় মাহৰ বৈধতা আৰু দহ সুবিধা।"
+    tr_as["benefits_full"] = "ছয় মাহৰ বৈধতা আৰু দহ সুবিধা।"
+    res_as = validate_scheme_translation(s, "as", tr_as)
+    assert res_as.valid is True, res_as.errors
+
+    from app.translation.validator import extract_number_multiset
+    for word, expected in [("চাৰি", "4"), ("তিনি", "3"), ("আঠ", "8"), ("দহ", "10"), ("ஆறு", "6"), ("ಏಳು", "7"), ("എട്ട്", "8"), ("नऊ", "9"), ("દસ", "10"), ("ਛੇ", "6"), ("ନଅ", "9"), ("آٹھ", "8"), ("সাত", "7")]:
+        assert extract_number_multiset(word) == {expected: 1}, f"Failed for {word}"
+
+
+def test_37_localized_rupee_markers_and_changed_amount_detection():
+    s = _sample_scheme()
+    s["summary"] = "Annual income up to Rs 2,50,000."
+    s["description"] = "Annual income up to Rs 2,50,000."
+    samples = [
+        ("te", "వార్షిక ఆదాయం రూ. 2,50,000 వరకు."),
+        ("hi", "वार्षिक आय रु. 2,50,000 तक।"),
+        ("ta", "ஆண்டு வருமானம் ரூ 2,50,000 வரை."),
+        ("kn", "ವಾರ್ಷಿಕ ಆದಾಯ ರೂ 2,50,000 ವರೆಗೆ."),
+        ("ml", "വാർഷിക വരുമാനം രൂ 2,50,000 വരെ."),
+        ("bn", "বার্ষিক আয় ২,৫০,০০০ টাকা পর্যন্ত।"),
+        ("pa", "ਸਾਲਾਨਾ ਆਮਦਨ ਰੁ. 2,50,000 ਤੱਕ।"),
+        ("or", "ବାର୍ଷିକ ଆୟ ୨,୫୦,୦୦୦ ଟଙ୍କା ପର୍ଯ୍ୟନ୍ତ।"),
+        ("ur", "سالانہ آمدنی 2,50,000 روپے تک۔"),
+    ]
+    from app.translation.validator import _compare_pair
+    for lang, text in samples:
+        errs: list[str] = []
+        warns: list[str] = []
+        _compare_pair("summary", s["summary"], text, errs, warns, lang=lang, scheme_name=s["name"])
+        assert errs == [], f"{lang} localized rupee marker failed: {errs}"
+
+    # Valid localized marker with changed amount MUST fail
+    errs_bad: list[str] = []
+    _compare_pair("summary", s["summary"], "ਸਾਲਾਨਾ ਆਮਦਨ ਰੁ. 2,40,000 ਤੱਕ।", errs_bad, [], lang="pa")
+    assert any("number multiset mismatch" in e for e in errs_bad)
+
+
+def test_38_acronym_indic_suffixes_positive_and_negative():
+    from app.translation.validator import _compare_pair
+    src_step = "Enter the received OTP to authenticate your Aadhaar with UIDAI."
+
+    # Stage B Telugu suffix attachment passes
+    errs_ok: list[str] = []
+    _compare_pair(
+        "steps[3].detail",
+        src_step,
+        "UIDAIతో మీ ఆధార్‌ని ప్రమాణీకరించడానికి అందిన OTPని నమోదు చేయండి.",
+        errs_ok,
+        [],
+        lang="te",
+    )
+    assert errs_ok == [], errs_ok
+
+    # Arbitrary Latin word containing acronym must fail BOTH acronym check and mixed-script check
+    errs_bad: list[str] = []
+    _compare_pair(
+        "steps[3].detail",
+        src_step,
+        "myUIDAIword తో foobarOTP నమోదు చేయండి.",
+        errs_bad,
+        [],
+        lang="te",
+    )
+    assert len(errs_bad) >= 2
+
+
+def test_39_stage_b_marathi_invented_5_and_yasasvi_repeated_1_regression():
+    from app.translation.validator import _compare_pair, extract_number_multiset
+
+    # Stage B Marathi invented '5' on 'Keep the receipt' remains rejected
+    errs_mr: list[str] = []
+    _compare_pair("steps[3].title", "Keep the receipt", "पावती 5 जतन करा", errs_mr, [], lang="mr")
+    assert any("number multiset mismatch" in e for e in errs_mr)
+
+    # Golden excerpt from hf-pm-yasasvipmsobcebcdnts['benefits_full']
+    golden_bf = (
+        "**Total (in ₹)**1Group 1: Degree and Post Graduate level professional courses10,000/-10,000/-20,000/-"
+        "2Group 2: Certificate8,000/-5,000/-13,000/-"
+        "3Group 3: Graduate courses6,000/-2,000/-8,000/-"
+        "4Group 4: courses5,000/-05,000/-**Note 01:** DBT only."
+    )
+    counts = extract_number_multiset(golden_bf, include_words=False)
+    assert counts["1"] == 3  # 1Group + Group 1 + Note 01
+    assert counts["10000"] == 2
+    assert counts["8000"] == 2
+    assert counts["6000"] == 1
+    assert counts["5000"] == 3
+    assert "0" not in counts  # no spurious '0' from ',000' slices
+
+    # Dropping the repeated '1' in '**1Group' MUST be detected
+    mutated_bf = golden_bf.replace("**1Group", "**Group", 1)
+    errs_mut: list[str] = []
+    _compare_pair("benefits_full", golden_bf, mutated_bf, errs_mut, [], lang="en")
+    assert any("number multiset mismatch" in e for e in errs_mut)
+

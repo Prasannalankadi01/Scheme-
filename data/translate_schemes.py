@@ -48,6 +48,34 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Run back-translation signal check on eligibility_text and benefits.",
     )
     parser.add_argument(
+        "--backtranslation-langs",
+        default=None,
+        help="Optional comma-separated subset of languages for back-translation.",
+    )
+    parser.add_argument(
+        "--backtranslation-fields",
+        default="eligibility_text,benefit,benefits_full",
+        help="Comma-separated fields for back-translation.",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=180,
+        help="Per-request timeout in seconds (default: 180).",
+    )
+    parser.add_argument(
+        "--retry-429-backoff",
+        type=float,
+        default=5.0,
+        help="Backoff seconds before single retry on HTTP 429 (default: 5.0).",
+    )
+    parser.add_argument(
+        "--max-langs-per-batch",
+        type=int,
+        default=None,
+        help="Optional cap on target languages per batch (e.g. 6).",
+    )
+    parser.add_argument(
         "--calibrate-demo",
         action="store_true",
         help="Run validator in report-only mode against data/rules/demo_schemes.json.",
@@ -77,6 +105,17 @@ def main(argv: list[str] | None = None) -> int:
     if invalid:
         raise SystemExit(f"Unsupported target language(s): {invalid}. Allowed: {list(TARGET_LANGUAGES)}")
 
+    bt_langs = (
+        [x.strip() for x in args.backtranslation_langs.split(",") if x.strip()]
+        if args.backtranslation_langs
+        else None
+    )
+    if bt_langs:
+        invalid_bt = [l for l in bt_langs if l not in TARGET_LANGUAGES]
+        if invalid_bt:
+            raise SystemExit(f"Unsupported backtranslation language(s): {invalid_bt}")
+    bt_fields = tuple(x.strip() for x in args.backtranslation_fields.split(",") if x.strip())
+
     schemes = load_dataset_records(dataset=args.dataset, scheme_ids=args.scheme_ids, limit=args.limit)
     res = run_translation_pipeline(
         schemes=schemes,
@@ -86,17 +125,25 @@ def main(argv: list[str] | None = None) -> int:
         max_api_calls=args.max_api_calls,
         dry_run=args.dry_run,
         verify_backtranslation=args.verify_backtranslation,
+        backtranslation_languages=bt_langs,
+        backtranslation_fields=bt_fields or ("eligibility_text", "benefit", "benefits_full"),
+        timeout_seconds=args.timeout,
+        retry_429_backoff_seconds=args.retry_429_backoff,
+        max_langs_per_batch=args.max_langs_per_batch,
     )
 
     output = {
         "dry_run": res.dry_run,
         "model_id": res.model_id,
         "model_status": res.model_status,
+        "effective_request_params": res.effective_request_params,
         "schemes_considered": res.schemes_considered,
         "schemes_processed": res.schemes_processed,
         "schemes_skipped": res.schemes_skipped,
         "stopped_due_to_budget": res.stopped_due_to_budget,
         "budget_message": res.budget_message,
+        "unfinished_languages": res.unfinished_languages,
+        "failed_requests": res.failed_requests,
         "planned_batches": res.planned_batches,
         "coverage_report": res.coverage_report,
         "cost_report": res.cost_report,

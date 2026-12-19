@@ -27,6 +27,16 @@ class ApiCallRecord:
     measured_output_tokens: int | None = None
     measured_thinking_tokens: int | str = "unavailable"
     raw_usage_metadata: dict[str, Any] = field(default_factory=dict)
+    batch_role: str = "single"  # "single" | "parent" | "child"
+    parent_call_number: int | None = None
+    status: str = "ok"  # "ok" | "error"
+    http_status: int | str | None = None
+    error_type: str | None = None
+    error_message: str | None = None
+    duration_seconds: float | None = None
+    retried: bool = False
+    split_triggered: bool = False
+    saved_output: bool = False
 
 
 def extract_usage_tokens(usage_metadata: dict[str, Any] | None) -> tuple[int | None, int | None, int | str]:
@@ -42,15 +52,19 @@ def extract_usage_tokens(usage_metadata: dict[str, Any] | None) -> tuple[int | N
     if out is None:
         out = usage_metadata.get("candidates_token_count")
 
-    # Thinking tokens may be nested in output_token_details.reasoning or thoughts_token_count
+    # Thinking tokens may be nested in output_token_details or top-level SDK fields
     thinking: int | str = "unavailable"
     details = usage_metadata.get("output_token_details")
-    if isinstance(details, dict) and "reasoning" in details and details["reasoning"] is not None:
-        thinking = int(details["reasoning"])
-    elif "thoughts_token_count" in usage_metadata and usage_metadata["thoughts_token_count"] is not None:
-        thinking = int(usage_metadata["thoughts_token_count"])
-    elif "reasoning_tokens" in usage_metadata and usage_metadata["reasoning_tokens"] is not None:
-        thinking = int(usage_metadata["reasoning_tokens"])
+    if isinstance(details, dict):
+        for detail_key in ("reasoning", "thoughts", "thinking"):
+            if detail_key in details and details[detail_key] is not None:
+                thinking = int(details[detail_key])
+                break
+    if thinking == "unavailable":
+        for top_key in ("thoughts_token_count", "reasoning_tokens", "thinking_tokens"):
+            if top_key in usage_metadata and usage_metadata[top_key] is not None:
+                thinking = int(usage_metadata[top_key])
+                break
 
     return (
         int(inp) if inp is not None else None,
@@ -86,6 +100,9 @@ class ApiCallLedger:
         retry_index: int,
         estimated_input_tokens: int,
         estimated_output_tokens: int,
+        batch_role: str = "single",
+        parent_call_number: int | None = None,
+        retried: bool = False,
     ) -> ApiCallRecord:
         self.ensure_budget(purpose, scheme_id)
         rec = ApiCallRecord(
@@ -98,6 +115,9 @@ class ApiCallLedger:
             retry_index=retry_index,
             estimated_input_tokens=estimated_input_tokens,
             estimated_output_tokens=estimated_output_tokens,
+            batch_role=batch_role,
+            parent_call_number=parent_call_number,
+            retried=retried,
         )
         self.records.append(rec)
         return rec
@@ -109,6 +129,35 @@ class ApiCallLedger:
         rec.measured_thinking_tokens = thinking
         if isinstance(usage_metadata, dict):
             rec.raw_usage_metadata = dict(usage_metadata)
+
+    def record_outcome(
+        self,
+        rec: ApiCallRecord,
+        *,
+        status: str,
+        duration_seconds: float | None = None,
+        http_status: int | str | None = None,
+        error_type: str | None = None,
+        error_message: str | None = None,
+        split_triggered: bool | None = None,
+        retried: bool | None = None,
+        saved_output: bool | None = None,
+    ) -> None:
+        rec.status = status
+        if duration_seconds is not None:
+            rec.duration_seconds = round(float(duration_seconds), 3)
+        if http_status is not None:
+            rec.http_status = http_status
+        if error_type is not None:
+            rec.error_type = error_type
+        if error_message is not None:
+            rec.error_message = error_message
+        if split_triggered is not None:
+            rec.split_triggered = split_triggered
+        if retried is not None:
+            rec.retried = retried
+        if saved_output is not None:
+            rec.saved_output = saved_output
 
 
 def compute_cost_report(
@@ -133,12 +182,16 @@ def compute_cost_report(
                 "estimated_output_tokens": 0,
                 "measured_input_tokens": 0,
                 "measured_output_tokens": 0,
-                "measured_thinking_tokens": 0,
+                "measured_thinking_tokens": "unavailable",
+                "thinking_tokens_numeric_calls": 0,
                 "thinking_tokens_unavailable_calls": 0,
+                "failed_calls_with_unavailable_usage": 0,
                 "pricing_verified": bool(meta and meta.get("price_verified")),
                 "pricing_status": meta["status"] if meta else "unverified_model",
                 "standard_input_per_1m_usd": meta.get("standard_input_per_1m_usd") if meta else "unverified",
                 "standard_output_per_1m_usd": meta.get("standard_output_per_1m_usd") if meta else "unverified",
+                "intro_input_per_1m_usd": meta.get("intro_input_per_1m_usd") if meta else None,
+                "intro_output_per_1m_usd": meta.get("intro_output_per_1m_usd") if meta else None,
                 "thinking_billed_as_output": meta.get("thinking_billed_as_output", True) if meta else True,
             }
         return by_model[model_id]
@@ -152,8 +205,12 @@ def compute_cost_report(
             b["measured_input_tokens"] += rec.measured_input_tokens
         if rec.measured_output_tokens is not None:
             b["measured_output_tokens"] += rec.measured_output_tokens
+        if rec.status == "error" and rec.measured_input_tokens is None and rec.measured_output_tokens is None:
+            b["failed_calls_with_unavailable_usage"] += 1
         if isinstance(rec.measured_thinking_tokens, int):
-            b["measured_thinking_tokens"] += rec.measured_thinking_tokens
+            prev = b["measured_thinking_tokens"]
+            b["measured_thinking_tokens"] = (prev if isinstance(prev, int) else 0) + rec.measured_thinking_tokens
+            b["thinking_tokens_numeric_calls"] += 1
         else:
             b["thinking_tokens_unavailable_calls"] += 1
 
@@ -194,6 +251,29 @@ def compute_cost_report(
             if isinstance(total_meas_cost_usd, float):
                 total_meas_cost_usd = round(total_meas_cost_usd + meas_total, 6)
 
+        intro_in = b.get("intro_input_per_1m_usd")
+        intro_out = b.get("intro_output_per_1m_usd")
+        intro_block: dict[str, Any] | None = None
+        if b["pricing_verified"] and isinstance(intro_in, (int, float)) and isinstance(intro_out, (int, float)):
+            i_est_in = round((b["estimated_input_tokens"] / 1_000_000.0) * intro_in, 6)
+            i_est_out = round((b["estimated_output_tokens"] / 1_000_000.0) * intro_out, 6)
+            i_meas_in = round((b["measured_input_tokens"] / 1_000_000.0) * intro_in, 6)
+            i_meas_out = round((b["measured_output_tokens"] / 1_000_000.0) * intro_out, 6)
+            intro_block = {
+                "label": "introductory_pricing",
+                "official_end_date": "2026-12-31",
+                "estimated_cost_usd": {
+                    "input": i_est_in,
+                    "output": i_est_out,
+                    "total": round(i_est_in + i_est_out, 6),
+                },
+                "measured_cost_usd": {
+                    "input": i_meas_in,
+                    "output": i_meas_out,
+                    "total": round(i_meas_in + i_meas_out, 6),
+                },
+            }
+
         model_reports.append({
             **b,
             "estimated_cost_usd": {
@@ -206,6 +286,7 @@ def compute_cost_report(
                 "output": meas_out_cost,
                 "total": meas_total,
             },
+            "introductory_pricing": intro_block,
         })
 
     return {
@@ -242,6 +323,16 @@ def compute_cost_report(
                 "measured_output_tokens": r.measured_output_tokens,
                 "measured_thinking_tokens": r.measured_thinking_tokens,
                 "raw_usage_metadata": r.raw_usage_metadata,
+                "batch_role": r.batch_role,
+                "parent_call_number": r.parent_call_number,
+                "status": r.status,
+                "http_status": r.http_status,
+                "error_type": r.error_type,
+                "error_message": r.error_message,
+                "duration_seconds": r.duration_seconds,
+                "retried": r.retried,
+                "split_triggered": r.split_triggered,
+                "saved_output": r.saved_output,
             }
             for r in ledger.records
         ],
