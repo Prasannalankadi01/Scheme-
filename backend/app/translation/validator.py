@@ -168,6 +168,10 @@ _PERMITTED_COMMON_LATIN = {"rs", "inr", "ekyc", "e-kyc", "id", "sl", "no", "http
 _QUOTED_PHRASE_RE = re.compile(r"\"([^\"]{2,120})\"|'([^']{2,120})'|“([^”]{2,120})”|‘([^’]{2,120})’")
 
 _EN_NEGATION_RE = re.compile(r"\b(?:not|no|never|without|excluding|except|unless|neither|nor|ineligible|disqualified)\b", re.IGNORECASE)
+_EN_NO_ABBREV_RE = re.compile(
+    r"\b(?:sl|sr|s|reg|id|acct|a/c|house|ward|door|khata|kahta|khasra|survey|plot|flat|bill|receipt|ref|reference|phone|mobile|application|certificate|land)\s+no\.?\b"
+    r"|(?<![A-Za-z])No\.(?![A-Za-z])"
+)
 _INDIC_NEGATION_TOKENS = (
     "కాదు", "లేదు", "లేని", "మినహా", "తప్ప", "కాని", "అర్హులు కారు",  # te
     "नहीं", "बिना", "छोड़कर", "अलावा", "अपात्र", "नाही", "शिवाय",  # hi/mr
@@ -180,11 +184,31 @@ _INDIC_NEGATION_TOKENS = (
     "ନାହିଁ", "ନୁହେଁ", "ବ୍ୟତୀତ",  # or
     "نہیں", "بغیر", "سوائے", "علاوہ",  # ur
 )
+_INDIC_BOUNDARY_CHARS = r"[\s,.;:!?()\[\]\"'“”‘’/\-]"
+_INDIC_NEGATION_PATTERNS = tuple(
+    re.compile(rf"(?:^|{_INDIC_BOUNDARY_CHARS}){re.escape(tok)}(?=$|{_INDIC_BOUNDARY_CHARS})")
+    for tok in _INDIC_NEGATION_TOKENS
+)
 
 _EN_DIRECTION_RE = re.compile(
-    r"\b(?:minimum|at least|maximum|at most|up to|upto|below|under|above|over|more than|less than|exceeding)\b",
+    r"\b(?:minimum|at least|maximum|at most|up to|upto|below|above|over|more than|less than|exceeding"
+    r"|under\s+(?:\d|₹|Rs\.?|INR|the\s+age\s+of|age\b)|and\s+under)\b",
     re.IGNORECASE,
 )
+
+_LITERAL_STEP_TITLE_RE = re.compile(r"^\s*Step\s+\d+\s*$", re.IGNORECASE)
+_ALLOWED_TRANSLATED_KEYS = frozenset(
+    {"name", "summary", "description", "benefit", "benefits_full", "eligibility_text", "documents", "steps", "rules"}
+)
+
+
+def _count_en_negations(text: str) -> int:
+    cleaned = _EN_NO_ABBREV_RE.sub(" ", text or "")
+    return len(_EN_NEGATION_RE.findall(cleaned))
+
+
+def _count_indic_negations(text: str) -> int:
+    return sum(len(pat.findall(text or "")) for pat in _INDIC_NEGATION_PATTERNS)
 
 
 def normalize_digits(text: str) -> str:
@@ -271,11 +295,12 @@ def check_mixed_script(
     errors: list[str] = []
     allowed_scripts = _LANG_ALLOWED_SCRIPTS[lang]
 
-    # 1. Check Unicode letters ('L*' category) in foreign Indic/Arabic script blocks.
+    # 1. Check Unicode letters ('L*') and combining marks ('Mn', 'Mc') in foreign Indic/Arabic script blocks.
     # Punctuation such as Devanagari Danda ('।', U+0964) is category 'Po' and stays allowed.
     foreign_scripts: Counter[str] = Counter()
     for ch in dst_text:
-        if not unicodedata.category(ch).startswith("L"):
+        cat = unicodedata.category(ch)
+        if not (cat.startswith("L") or cat in ("Mn", "Mc")):
             continue
         script = _detect_script_name(ch)
         if script and script not in allowed_scripts:
@@ -298,11 +323,14 @@ def check_mixed_script(
         if phrase and phrase.lower() in src_lower:
             cleaned = cleaned.replace(phrase, " ")
 
-    src_name_tokens = {t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", scheme_name or "")}
+    # Use internal-only hyphens/apostrophes so Indic hyphenated suffixes (OTP-ஐ, UIDAI-এর, VLE-য়ে)
+    # extract clean 'OTP', 'UIDAI', 'VLE' without trailing '-'.
+    _LATIN_TOKEN_RE = r"[A-Za-z][A-Za-z0-9]*(?:[-'][A-Za-z0-9]+)*"
+    src_name_tokens = {t.lower() for t in re.findall(_LATIN_TOKEN_RE, scheme_name or "")}
     src_acronyms = {m.group(0) for m in _ACRONYM_RE.finditer(src_text)}
     src_all_caps = {
         tok
-        for tok in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", src_text + " " + (scheme_name or ""))
+        for tok in re.findall(_LATIN_TOKEN_RE, src_text + " " + (scheme_name or ""))
         if re.fullmatch(r"[A-Z][A-Z0-9-]{1,}", tok)
     }
     permitted_upper_acronyms = src_acronyms | src_all_caps
@@ -310,7 +338,7 @@ def check_mixed_script(
         cleaned = re.sub(re.escape(scheme_name), " ", cleaned, flags=re.IGNORECASE)
 
     unauthorized_latin: list[str] = []
-    for tok in re.findall(r"[A-Za-z][A-Za-z0-9'-]*", cleaned):
+    for tok in re.findall(_LATIN_TOKEN_RE, cleaned):
         tok_low = tok.lower()
         if tok_low in _PERMITTED_COMMON_LATIN:
             continue
@@ -386,9 +414,9 @@ def _compare_pair(
 
     errors.extend(check_mixed_script(field_label, src_text, dst_text, lang, scheme_name=scheme_name))
 
-    # Polarity & negation checks (eligibility/benefit critical)
-    src_neg = len(_EN_NEGATION_RE.findall(src_text))
-    dst_neg = sum(dst_text.count(tok) for tok in _INDIC_NEGATION_TOKENS) + len(_EN_NEGATION_RE.findall(dst_text))
+    # Polarity & negation checks (eligibility/benefit critical, avoiding 'No.' and Indic prefix false matches)
+    src_neg = _count_en_negations(src_text)
+    dst_neg = _count_indic_negations(dst_text) + _count_en_negations(dst_text)
     if src_neg > 0 and dst_neg == 0:
         warnings.append(f"{field_label}: English contains negation ({src_neg}x) but no negation marker detected")
     elif src_neg == 0 and dst_neg > 0:
@@ -418,6 +446,10 @@ def validate_scheme_translation(
 
     if not isinstance(translated_fields, dict):
         return ValidationResult(valid=False, status="needs_review", errors=["Translation payload must be an object"])
+
+    extra_top_keys = sorted(set(translated_fields.keys()) - _ALLOWED_TRANSLATED_KEYS)
+    if extra_top_keys:
+        errors.append(f"fields: unexpected translated keys {extra_top_keys}")
 
     # Check scheme ID preservation if explicitly embedded in scalar text
     scheme_id = str(scheme.get("id") or "")
@@ -470,6 +502,17 @@ def validate_scheme_translation(
                 if not isinstance(d_step, dict):
                     errors.append(f"steps[{idx}]: expected object with title and detail")
                     continue
+                s_title = str(s_step.get("title") or "").strip()
+                d_title = str(d_step.get("title") or "").strip()
+                if _LITERAL_STEP_TITLE_RE.fullmatch(s_title):
+                    if d_title != s_title:
+                        errors.append(
+                            f"steps[{idx}].title: expected exact step title {s_title!r}, got {d_title!r}"
+                        )
+                elif _LITERAL_STEP_TITLE_RE.fullmatch(d_title):
+                    errors.append(
+                        f"steps[{idx}].title: descriptive step title replaced with generic {d_title!r}"
+                    )
                 _compare_pair(
                     f"steps[{idx}].title",
                     s_step["title"],
@@ -492,21 +535,27 @@ def validate_scheme_translation(
     # Demo rules (if present)
     src_rules: dict[str, str] = src["rules"]
     dst_rules_raw = translated_fields.get("rules")
-    if src_rules and isinstance(dst_rules_raw, dict):
-        missing_r = sorted(set(src_rules.keys()) - set(dst_rules_raw.keys()))
-        if missing_r:
-            errors.append(f"rules: missing rule IDs {missing_r}")
-        for r_id, r_cond in src_rules.items():
-            if r_id in dst_rules_raw:
-                _compare_pair(
-                    f"rules[{r_id}]",
-                    r_cond,
-                    str(dst_rules_raw[r_id] or ""),
-                    errors,
-                    warnings,
-                    lang=lang,
-                    scheme_name=scheme_name,
-                )
+    if src_rules:
+        if not isinstance(dst_rules_raw, dict):
+            errors.append("rules: expected dict keyed by rule ID")
+        else:
+            missing_r = sorted(set(src_rules.keys()) - set(dst_rules_raw.keys()))
+            extra_r = sorted(set(dst_rules_raw.keys()) - set(src_rules.keys()))
+            if missing_r:
+                errors.append(f"rules: missing rule IDs {missing_r}")
+            if extra_r:
+                errors.append(f"rules: unexpected rule IDs {extra_r}")
+            for r_id, r_cond in src_rules.items():
+                if r_id in dst_rules_raw:
+                    _compare_pair(
+                        f"rules[{r_id}]",
+                        r_cond,
+                        str(dst_rules_raw[r_id] or ""),
+                        errors,
+                        warnings,
+                        lang=lang,
+                        scheme_name=scheme_name,
+                    )
 
     valid = len(errors) == 0
     return ValidationResult(
@@ -533,8 +582,8 @@ def compare_backtranslation(
         errors.append(
             f"{field_label} back-translation: number multiset mismatch (src={dict(src_nums)}, back={dict(back_nums)})"
         )
-    src_neg = len(_EN_NEGATION_RE.findall(source_english))
-    back_neg = len(_EN_NEGATION_RE.findall(backtranslated_english))
+    src_neg = _count_en_negations(source_english)
+    back_neg = _count_en_negations(backtranslated_english)
     if (src_neg > 0) != (back_neg > 0):
         errors.append(
             f"{field_label} back-translation: negation mismatch (src={src_neg}, back={back_neg})"

@@ -96,6 +96,13 @@ def _is_rate_limit_429(exc: Exception) -> bool:
     return "429" in msg or "RESOURCE_EXHAUSTED" in msg or "RATE LIMIT" in msg
 
 
+def _is_service_unavailable_503(exc: Exception) -> bool:
+    if _extract_http_status(exc) == 503:
+        return True
+    msg = str(exc).upper()
+    return "503" in msg or "UNAVAILABLE" in msg
+
+
 def _split_language_group(langs: list[str], divisor: int = 2) -> list[list[str]]:
     """Split a failed language batch into smaller non-empty groups (e.g. 12 -> 6 -> 3)."""
     if len(langs) <= 1:
@@ -231,21 +238,29 @@ def build_translation_prompt(
         f"You are translating Indian government scheme record {scheme_id!r} into these target languages: "
         f"{lang_spec}.\n"
         "STRICT RULES:\n"
-        "1. Translate naturally and accurately into each requested target language. Write running text ONLY "
-        "in that target language's native script.\n"
-        "2. Never introduce another Indic script into running text (for example, never put Devanagari words "
-        "inside Telugu, Tamil, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Urdu, or Assamese text).\n"
+        "1. Translate naturally and accurately into each requested target language. Write ALL running text "
+        "in that target language's native script (including transliterating words like 'Aadhaar' into the "
+        "target script unless inside a quoted English portal button label from the source).\n"
+        "2. Never introduce another Indic script word, syllable, or combining mark into running text "
+        "(for example, never put Devanagari words or letters like 'योग्य' or 'लायक' inside Telugu, Tamil, "
+        "Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Urdu, or Assamese text).\n"
         "3. Keep Latin characters ONLY for: official acronyms/abbreviations (e.g., PM-KISAN, OTP, UIDAI, "
-        "DBT, CSC, VLE, AICTE, PMFBY, AB-PMJAY, OBC, SC, ST, EBC, DNT, BPL, MSME, UDID, IFSC), URLs/domains, "
-        "official scheme names, quoted portal button labels (e.g., \"New Farmer Registration\", \"Submit\"), "
-        "and step titles matching 'Step <number>'.\n"
-        "4. Keep any step title matching 'Step <number>' (e.g., 'Step 1', 'Step 2') completely unchanged.\n"
+        "DBT, CSC, VLE, AICTE, PMFBY, AB-PMJAY, OBC, SC, ST, EBC, DNT, BPL, MSME, UDID, IFSC, ID), "
+        "URLs/domains, official scheme names on 'name', and quoted portal button labels copied verbatim "
+        "from the source (e.g., \"New Farmer Registration\", \"Submit\"). NEVER leave ordinary English nouns "
+        "untranslated (e.g., Portal, documents, passbook, Centres, Survey, Bank, step), and NEVER add "
+        "parenthetical English glosses such as '(acknowledgement number)'.\n"
+        "4. Step titles: ONLY if a source step title literally matches 'Step <number>' (e.g., 'Step 1', "
+        "'Step 2'), keep that exact string unchanged. For descriptive step titles (e.g., 'Check eligibility', "
+        "'Collect documents', 'Keep the receipt'), translate the title naturally into the target language's "
+        "native script — NEVER replace descriptive titles with 'Step 1', 'Step 2', etc. Preserve exact step "
+        "count and order.\n"
         "5. Preserve ALL amounts, numerical values (with Western digits 0-9), dates, years, percentages, "
         "limits, conditions, document identifiers, phone/helpline numbers, and scheme IDs exactly. Keep "
         "'Rs'/'Rs.' and the rupee sign ('₹') exactly as represented in the source.\n"
         "6. For 'name', keep the official English scheme name/acronym recognizable alongside the native translation.\n"
         "7. Preserve negation, exclusions, and eligibility thresholds without altering meaning or inventing missing information.\n"
-        "8. Preserve exact JSON structure, field names, 'documents' keys, and 'steps' array count and order.\n"
+        "8. Preserve exact JSON structure, required fields, 'documents' keys, and 'steps' array count and order.\n"
         "9. Return ONLY a valid JSON object keyed by exact language code: "
         f"{json.dumps(target_langs)}. Each language value must mirror the source object keys.\n\n"
         f"ENGLISH SOURCE:\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
@@ -343,6 +358,8 @@ def run_translation_pipeline(
     timeout_seconds: int = 180,
     retry_429_backoff_seconds: float = 5.0,
     max_429_retries: int = 1,
+    retry_503_backoff_seconds: float = 10.0,
+    max_503_retries: int = 1,
     max_missing_retries: int = 2,
     split_group_divisor: int = 2,
     max_langs_per_batch: int | None = None,
@@ -364,6 +381,8 @@ def run_translation_pipeline(
         "response_mime_type": "application/json",
         "retry_429_backoff_seconds": retry_429_backoff_seconds,
         "max_429_retries": max_429_retries,
+        "retry_503_backoff_seconds": retry_503_backoff_seconds,
+        "max_503_retries": max_503_retries,
         "split_group_divisor": split_group_divisor,
         "max_langs_per_batch": max_langs_per_batch,
     }
@@ -453,9 +472,11 @@ def run_translation_pipeline(
         batch_role: str = "single",
         parent_call_number: int | None = None,
         retry_index: int = 0,
+        retries_429_used: int = 0,
+        retries_503_used: int = 0,
         retried: bool = False,
     ) -> tuple[dict[str, Any] | None, Any, str | None, int | None]:
-        """Execute one accounted API attempt and handle HTTP 429 once; never retry other errors blindly."""
+        """Execute one accounted API attempt and handle HTTP 429 / 503 within strict caps; never retry other errors blindly."""
         rec = ledger.reserve_call(
             model_id=chosen_model,
             purpose=purpose,
@@ -511,6 +532,9 @@ def run_translation_pipeline(
             elif _is_rate_limit_429(exc):
                 kind = "429"
                 http_status = 429
+            elif _is_service_unavailable_503(exc):
+                kind = "503"
+                http_status = 503
             else:
                 kind = "error"
 
@@ -539,7 +563,7 @@ def run_translation_pipeline(
                 kind,
                 type(exc).__name__,
             )
-            if kind == "429" and retry_index < max_429_retries:
+            if kind == "429" and retries_429_used < max_429_retries:
                 ledger.ensure_budget("retry", scheme_id)
                 sleep_fn(retry_429_backoff_seconds)
                 return _single_attempt(
@@ -553,6 +577,26 @@ def run_translation_pipeline(
                     batch_role=batch_role,
                     parent_call_number=rec.call_number,
                     retry_index=retry_index + 1,
+                    retries_429_used=retries_429_used + 1,
+                    retries_503_used=retries_503_used,
+                    retried=True,
+                )
+            if kind == "503" and retries_503_used < max_503_retries:
+                ledger.ensure_budget("retry_503", scheme_id)
+                sleep_fn(retry_503_backoff_seconds)
+                return _single_attempt(
+                    purpose="retry_503",
+                    scheme_id=scheme_id,
+                    batch_langs=batch_langs,
+                    prompt=prompt,
+                    est_in=est_in,
+                    est_out=est_out,
+                    max_out_tokens=max_out_tokens,
+                    batch_role=batch_role,
+                    parent_call_number=rec.call_number,
+                    retry_index=retry_index + 1,
+                    retries_429_used=retries_429_used,
+                    retries_503_used=retries_503_used + 1,
                     retried=True,
                 )
             return None, rec, kind, http_status
@@ -892,3 +936,98 @@ def run_translation_pipeline(
         unfinished_languages=unfinished_languages,
         failed_requests=failed_requests,
     )
+
+
+def revalidate_overlays(
+    *,
+    schemes: list[dict[str, Any]],
+    languages: tuple[str, ...] | list[str] = TARGET_LANGUAGES,
+    overlay_dir: Path = DEFAULT_TRANSLATIONS_DIR,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Offline re-validation of existing pending_candidate translations (0 Gemini API calls).
+
+    Never modifies approved_fields, never promotes entries to 'verified', and never regenerates text.
+    """
+    now_iso = datetime.now(timezone.utc).isoformat()
+    revalidated = 0
+    skipped = 0
+    stale_count = 0
+    transitions: list[dict[str, Any]] = []
+
+    for lang in languages:
+        ov_data = load_language_overlay(overlay_dir, lang)
+        modified = False
+
+        for scheme in schemes:
+            sid = str(scheme["id"])
+            entry = ov_data["schemes"].get(sid)
+            if not isinstance(entry, dict):
+                skipped += 1
+                continue
+
+            cur_hash = compute_source_hash(scheme)
+            approved = entry.get("approved_fields")
+            cand = entry.get("pending_candidate")
+
+            if not isinstance(cand, dict) or not isinstance(cand.get("fields"), dict):
+                # Preserve existing approved/failed entries without regenerating
+                skipped += 1
+                continue
+
+            old_entry_status = entry.get("status")
+            old_val_status = cand.get("validation_status")
+
+            if cand.get("source_hash") != cur_hash:
+                stale_count += 1
+                if old_entry_status != "stale":
+                    entry["status"] = "stale"
+                    modified = True
+                    transitions.append({
+                        "scheme_id": sid,
+                        "lang": lang,
+                        "from": old_entry_status,
+                        "to": "stale",
+                        "reason": "source_hash_mismatch",
+                    })
+                continue
+
+            val_res = validate_scheme_translation(scheme, lang, cand["fields"])
+            new_val_status = val_res.status  # "translated" or "needs_review"; NEVER "verified"
+            cand["validation_status"] = new_val_status
+            cand["validation_errors"] = list(val_res.errors)
+            cand["validation_warnings"] = list(val_res.warnings)
+            cand["revalidated_at"] = now_iso
+
+            if isinstance(approved, dict) and isinstance(approved.get("fields"), dict):
+                # Approved snapshot stays completely immutable; derive stale vs verified only from approved_source_hash
+                new_entry_status = "stale" if approved.get("approved_source_hash") != cur_hash else "verified"
+            else:
+                new_entry_status = new_val_status
+
+            entry["status"] = new_entry_status
+            modified = True
+            revalidated += 1
+            if old_val_status != new_val_status or old_entry_status != new_entry_status:
+                transitions.append({
+                    "scheme_id": sid,
+                    "lang": lang,
+                    "from": old_entry_status,
+                    "to": new_entry_status,
+                    "errors_after": len(val_res.errors),
+                })
+
+        if modified and not dry_run:
+            save_language_overlay(overlay_dir, lang, ov_data)
+
+    cov_rep = compute_coverage_report(schemes, overlay_dir, tuple(languages))
+    return {
+        "revalidate_only": True,
+        "dry_run": dry_run,
+        "api_calls_made": 0,
+        "revalidated_entries": revalidated,
+        "skipped_entries": skipped,
+        "stale_entries": stale_count,
+        "transitions": transitions,
+        "coverage_report": cov_rep,
+    }

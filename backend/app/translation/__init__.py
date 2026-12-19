@@ -25,7 +25,13 @@ from .overlay import (
 )
 from .resolver import ResolutionResult, resolve_scheme_language
 from .review import approve_candidate, get_review_detail, list_review_items, reject_candidate
-from .translator import GeminiTranslationClient, TranslationClient, load_dataset_records, run_translation_pipeline
+from .translator import (
+    GeminiTranslationClient,
+    TranslationClient,
+    load_dataset_records,
+    revalidate_overlays,
+    run_translation_pipeline,
+)
 from .validator import (
     ValidationResult,
     calibrate_demo_validator,
@@ -77,6 +83,7 @@ __all__ = [
     "plan_language_batches",
     "reject_candidate",
     "resolve_scheme_language",
+    "revalidate_overlays",
     "run_translation_pipeline",
     "save_language_overlay",
     "seed_demo_telugu",

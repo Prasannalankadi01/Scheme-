@@ -69,8 +69,8 @@ def _valid_te_translation(scheme: dict[str, Any] | None = None) -> dict[str, Any
         "eligibility_text": "2025 లో సాగు భూమి ఉన్న రైతు కుటుంబాలకు (3 వాయిదాల వరకు) PM-KISAN వర్తిస్తుంది.",
         "documents": {"doc-1": "ఆధార్ కార్డు", "doc-2": "భూమి రికార్డు"},
         "steps": [
-            {"title": "దశ 1", "detail": "https://pmkisan.gov.in పోర్టల్ సందర్శించండి."},
-            {"title": "దశ 2", "detail": "155261 కు కాల్ చేయండి లేదా ఆధార్ సమర్పించండి."},
+            {"title": "Step 1", "detail": "https://pmkisan.gov.in పోర్టల్ సందర్శించండి."},
+            {"title": "Step 2", "detail": "155261 కు కాల్ చేయండి లేదా ఆధార్ సమర్పించండి."},
         ],
         "rules": {},
     }
@@ -1298,4 +1298,324 @@ def test_39_stage_b_marathi_invented_5_and_yasasvi_repeated_1_regression():
     errs_mut: list[str] = []
     _compare_pair("benefits_full", golden_bf, mutated_bf, errs_mut, [], lang="en")
     assert any("number multiset mismatch" in e for e in errs_mut)
+
+
+# ---------------------------------------------------------------------------
+# Stage B3 Offline Regression Tests (zero live API calls)
+# ---------------------------------------------------------------------------
+
+
+def test_40_hyphenated_acronym_suffixes_and_combining_mark_leakage():
+    from app.translation.validator import check_mixed_script
+
+    src_otp = "Enter the received OTP to authenticate your Aadhaar with UIDAI."
+    src_csc = "[Online - via CSC]"
+    src_vle = "The VLE will fill in land details."
+
+    # Positive Stage B2 real hyphenated suffixes in ta, bn, as
+    assert check_mixed_script("steps[3].detail", src_otp, "UIDAI உடன் உங்கள் ஆதாரைச் சரிபார்க்க பெறப்பட்ட OTP-ஐ உள்ளிடவும்.", "ta") == []
+    assert check_mixed_script("steps[3].detail", src_otp, "UIDAI-এর মাধ্যমে আপনার আধার প্রমাণীকরণের জন্য প্রাপ্ত OTP লিখুন।", "bn") == []
+    assert check_mixed_script("steps[7].detail", src_csc, "[অনলাইন - CSC-এর মাধ্যমে]", "bn") == []
+    assert check_mixed_script("steps[10].detail", src_vle, "VLE-য়ে ভূমিৰ বিৱৰণ পূৰণ কৰিব।", "as") == []
+
+    # Invalid compound/ordinary Latin words still rejected
+    assert check_mixed_script("steps[3].detail", src_otp, "foo-OTP உள்ளிடவும்.", "ta") != []
+    assert check_mixed_script("steps[3].detail", src_otp, "రశీదు (acknowledgement number) నమోదు చేయండి.", "te") != []
+
+    # Combining-mark leakage (standalone Devanagari matra/virama U+094B / U+094D in Telugu) caught
+    assert check_mixed_script("summary", "Support", "మద్దతు\u094b కోసం", "te") != []
+    # Real Stage B2 cross-script examples
+    assert check_mixed_script("summary", "Cultivable land", "దేశంలోని సాగుयोग्य భూమి", "te") != []
+    assert check_mixed_script("summary", "Cultivable land", "ખેતીલાयक જમીન", "gu") != []
+    assert check_mixed_script("steps[4].detail", "Required information", "आवश्यक ସୂଚନା", "or") != []
+
+
+def test_41_step_title_preservation_and_descriptive_anti_replacement():
+    demo = json.loads(DEMO_PATH.read_text(encoding="utf-8"))
+    farmer = next(r for r in demo if r["id"] == "demo-farmer")
+
+    # Stage B2 Run A failure: replacing descriptive step titles with 'Step 1'..'Step 4' MUST be rejected
+    bad_titles = {
+        "name": "డెమో రైతు పెట్టుబడి సహాయం (DEMO Farmer Input Assistance)",
+        "summary": "రైతులకు నమూనా కాలానుగుణ మద్దతు.",
+        "benefit": "నమూనా పెట్టుబడి వ్యయ మద్దతు.",
+        "documents": {
+            "identity": "గుర్తింపు రుజువు",
+            "land": "భూమి యాజమాన్య రికార్డు",
+            "residence": "నివాస ధ్రువీకరణ పత్రం",
+            "bank": "బ్యాంకు పాస్‌బుక్ (మొదటి పేజీ)",
+        },
+        "steps": [
+            {"title": "Step 1", "detail": "అధికారిక మార్గదర్శకాలలోని ప్రతి షరతును నిర్ధారించండి."},
+            {"title": "Step 2", "detail": "జాబితాలోని ప్రతి పత్రం యొక్క స్పష్టమైన కాపీలను ఉంచుకోండి."},
+            {"title": "Step 3", "detail": "అసలు పథకం యొక్క అధికారిక పోర్టల్ లేదా సేవా కేంద్రాన్ని ఉపయోగించండి."},
+            {"title": "Step 4", "detail": "తదుపరి విచారణ కోసం రసీదు సంఖ్యను నమోదు చేసుకోండి."},
+        ],
+        "rules": {
+            "demo-farmer-r1": "దరఖాస్తుదారు రైతు",
+            "demo-farmer-r2": "వయస్సు 18 లేదా అంతకంటే ఎక్కువ",
+            "demo-farmer-r9": "ఆంధ్రప్రదేశ్ నివాసి",
+        },
+    }
+    res_bad = validate_scheme_translation(farmer, "te", bad_titles)
+    assert res_bad.valid is False
+    assert any("descriptive step title replaced with generic" in e for e in res_bad.errors)
+
+    # Literal 'Step 1' in source changed to 'Step 2' or translated must also fail
+    s_lit = _sample_scheme()
+    tr_lit = _valid_te_translation(s_lit)
+    assert validate_scheme_translation(s_lit, "te", tr_lit).valid is True
+    tr_lit_wrong = json.loads(json.dumps(tr_lit))
+    tr_lit_wrong["steps"][0]["title"] = "దశ 1"
+    res_lit = validate_scheme_translation(s_lit, "te", tr_lit_wrong)
+    assert res_lit.valid is False
+    assert any("expected exact step title 'Step 1'" in e for e in res_lit.errors)
+
+
+def test_42_false_negation_and_direction_warnings_eliminated():
+    from app.translation.validator import _compare_pair, compare_backtranslation
+
+    # 1. 'Khasra No.' / 'Kahta No.' must NOT trigger negation warning
+    errs_no: list[str] = []
+    warns_no: list[str] = []
+    _compare_pair(
+        "steps[10].detail",
+        "The VLE will fill in the Land details like Survey/ Kahta No., Khasra No., and area of land.",
+        "భూమి పత్రాలలో పేర్కొన్న సర్వే/ ఖాతా నెం., ఖస్రా నెం., మరియు భూమి విస్తీర్ణం వివరాలను VLE పూరిస్తారు.",
+        errs_no,
+        warns_no,
+        lang="te",
+    )
+    assert errs_no == [], errs_no
+    assert not any("negation" in w for w in warns_no), warns_no
+    bt_no = compare_backtranslation("Survey/ Kahta No., Khasra No.", "Survey/ Khata No., Khasra No.", "steps[10].detail")
+    assert bt_no.errors == []
+
+    # 2. Telugu 'తప్పనిసరి' (mandatory) must NOT trigger negation warning
+    errs_mand: list[str] = []
+    warns_mand: list[str] = []
+    _compare_pair(
+        "steps[4].detail",
+        "Fill in the required information and upload the mandatory documents.",
+        "అవసరమైన సమాచారాన్ని పూరించండి మరియు తప్పనిసరి పత్రాలను అప్‌లోడ్ చేయండి.",
+        errs_mand,
+        warns_mand,
+        lang="te",
+    )
+    assert errs_mand == []
+    assert not any("negation" in w for w in warns_mand), warns_mand
+
+    # Real negation flip is still flagged
+    warns_real: list[str] = []
+    _compare_pair("eligibility_text", "Applicants are not eligible.", "దరఖాస్తుదారులు అర్హులు.", [], warns_real, lang="te")
+    assert any("negation" in w for w in warns_real)
+
+    # 3. Ordinary 'under' in 'under the scheme' no longer emits threshold warning; numeric 'under Rs 2,50,000' still warns
+    warns_ord: list[str] = []
+    _compare_pair(
+        "eligibility_text",
+        "All landholding farmers' families are eligible to get benefit under the scheme.",
+        "భూమి ఉన్న రైతు కుటుంబాలన్నీ ఈ పథకం కింద ప్రయోజనం పొందేందుకు అర్హులు.",
+        [],
+        warns_ord,
+        lang="te",
+    )
+    assert not any("threshold direction" in w for w in warns_ord), warns_ord
+
+    warns_thresh: list[str] = []
+    _compare_pair(
+        "eligibility_text",
+        "Income under Rs 2,50,000 per year.",
+        "సంవత్సరానికి ఆదాయం రూ. 2,50,000 లోపు.",
+        [],
+        warns_thresh,
+        lang="te",
+    )
+    assert any("threshold direction" in w for w in warns_thresh)
+
+
+def test_43_structured_field_completeness_and_extra_keys():
+    s = _sample_scheme()
+    tr = _valid_te_translation(s)
+    tr["unexpected_extra"] = "noise"
+    res = validate_scheme_translation(s, "te", tr)
+    assert res.valid is False
+    assert any("unexpected translated keys" in e for e in res.errors)
+
+    # Scheme with rules rejects non-dict or unexpected rule IDs
+    demo = json.loads(DEMO_PATH.read_text(encoding="utf-8"))
+    farmer = next(r for r in demo if r["id"] == "demo-farmer")
+    bad_rules = {
+        "name": "డెమో రైతు",
+        "summary": "రైతులకు మద్దతు.",
+        "benefit": "పెట్టుబడి మద్దతు.",
+        "documents": {"identity": "రుజువు", "land": "భూమి", "residence": "నివాసం", "bank": "బ్యాంక్"},
+        "steps": [
+            {"title": "తనిఖీ", "detail": "షరతు చూడండి."},
+            {"title": "సేకరణ", "detail": "పత్రాలు ఉంచండి."},
+            {"title": "సమర్పణ", "detail": "పోర్టల్ ఉపయోగించండి."},
+            {"title": "రసీదు", "detail": "నంబర్ రాసుకోండి."},
+        ],
+        "rules": {"demo-farmer-r1": "రైతు", "demo-farmer-r2": "18 లేదా ఎక్కువ", "demo-farmer-r9": "ఆంధ్రప్రదేశ్", "extra-rule": "x"},
+    }
+    res_r = validate_scheme_translation(farmer, "te", bad_rules)
+    assert res_r.valid is False
+    assert any("unexpected rule IDs" in e for e in res_r.errors)
+
+
+def test_44_bounded_503_retry_and_disable_flag(tmp_path: Path):
+    s = _sample_scheme()
+    sleeps: list[float] = []
+
+    class Http503Error(RuntimeError):
+        code = 503
+
+    # 1. Default max_503_retries=1 performs 1 delayed retry and succeeds
+    def ok_on_503_retry(call_idx: int, *a):
+        if call_idx == 1:
+            raise Http503Error("503 UNAVAILABLE")
+        return ClientCallResponse(text=json.dumps({"te": _valid_te_translation(s)}))
+
+    res_ok = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "ok503",
+        model_id="gemini-3.8-flash",
+        retry_503_backoff_seconds=3.5,
+        max_503_retries=1,
+        sleep_fn=sleeps.append,
+        client=MockTranslationClient(ok_on_503_retry),
+    )
+    assert sleeps == [3.5]
+    assert res_ok.cost_report["total_calls"] == 2
+    assert res_ok.cost_report["calls"][1]["purpose"] == "retry_503"
+    assert res_ok.cost_report["calls"][1]["retried"] is True
+
+    # 2. Persistent 503 stops after 1 retry (no uncontrolled loop) and respects --max-api-calls
+    client_503 = MockTranslationClient(lambda *a: (_ for _ in ()).throw(Http503Error("503 UNAVAILABLE")))
+    res_stop = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "stop503",
+        model_id="gemini-3.8-flash",
+        max_api_calls=5,
+        max_503_retries=1,
+        retry_503_backoff_seconds=0.0,
+        sleep_fn=lambda _: None,
+        client=client_503,
+    )
+    assert len(client_503.calls) == 2
+
+    # 3. Respects budget=1 (cannot exceed max_api_calls on 503 retry)
+    client_cap = MockTranslationClient(lambda *a: (_ for _ in ()).throw(Http503Error("503 UNAVAILABLE")))
+    res_cap = run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "cap503",
+        model_id="gemini-3.8-flash",
+        max_api_calls=1,
+        max_503_retries=1,
+        sleep_fn=lambda _: None,
+        client=client_cap,
+    )
+    assert len(client_cap.calls) == 1
+    assert res_cap.stopped_due_to_budget is True
+
+    # 4. Disabling 503 retry (max_503_retries=0) stops after 1 attempt
+    client_zero = MockTranslationClient(lambda *a: (_ for _ in ()).throw(Http503Error("503 UNAVAILABLE")))
+    run_translation_pipeline(
+        schemes=[s],
+        languages=["te"],
+        overlay_dir=tmp_path / "zero503",
+        model_id="gemini-3.8-flash",
+        max_503_retries=0,
+        sleep_fn=lambda _: None,
+        client=client_zero,
+    )
+    assert len(client_zero.calls) == 1
+
+
+def test_45_revalidate_only_offline_preserves_approvals_and_zero_calls(tmp_path: Path):
+    from app.translation import revalidate_overlays
+
+    s = _sample_scheme()
+    cur_hash = compute_source_hash(s)
+
+    # Tamil pending candidate using hyphenated acronym suffix (previously flagged needs_review, now valid)
+    ta_cand = {
+        "name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+        "summary": "விவசாயிகளுக்கு 3 தவணைகளில் ஆண்டுக்கு ₹6,000 மற்றும் ₹2,000 உதவி.",
+        "description": "விவசாயிகளுக்கு 3 தவணைகளில் ஆண்டுக்கு ₹6,000 மற்றும் ₹2,000 உதவி.",
+        "benefit": "DBT மூலம் ஆண்டுக்கு ₹6,000 மற்றும் 4 மாதங்களுக்கு ₹2,000. https://pmkisan.gov.in பார்க்கவும்.",
+        "benefits_full": "DBT மூலம் ஆண்டுக்கு ₹6,000 மற்றும் 4 மாதங்களுக்கு ₹2,000. https://pmkisan.gov.in பார்க்கவும்.",
+        "eligibility_text": "2025 இல் 3 தவணைகள் வரை PM-KISAN தகுதி.",
+        "documents": {"doc-1": "ஆதார் அட்டை", "doc-2": "நில ஆவணம்"},
+        "steps": [
+            {"title": "Step 1", "detail": "https://pmkisan.gov.in பார்க்கவும்."},
+            {"title": "Step 2", "detail": "155261 அல்லது OTP-ஐ உள்ளிடவும்."},
+        ],
+        "rules": {},
+    }
+    save_language_overlay(
+        tmp_path,
+        "ta",
+        {
+            "version": 1,
+            "language": "ta",
+            "schemes": {
+                s["id"]: {
+                    "status": "needs_review",
+                    "source_hash": cur_hash,
+                    "approved_fields": None,
+                    "pending_candidate": {
+                        "fields": ta_cand,
+                        "source_hash": cur_hash,
+                        "model": "gemini-3.8-flash",
+                        "validation_status": "needs_review",
+                        "validation_errors": ["old hyphen error"],
+                    },
+                }
+            },
+        },
+    )
+
+    # Approved Telugu snapshot MUST stay untouched and status MUST stay verified (candidate NOT auto-verified)
+    save_language_overlay(
+        tmp_path,
+        "te",
+        {
+            "version": 1,
+            "language": "te",
+            "schemes": {
+                s["id"]: {
+                    "status": "verified",
+                    "source_hash": cur_hash,
+                    "approved_fields": {
+                        "fields": _valid_te_translation(s),
+                        "approved_source_hash": cur_hash,
+                        "approved_by": "prasanna",
+                        "approved_at": "2026-12-19T00:00:00Z",
+                        "reviewer_note": "Keep intact",
+                    },
+                    "pending_candidate": None,
+                }
+            },
+        },
+    )
+
+    rep = revalidate_overlays(schemes=[s], languages=["ta", "te"], overlay_dir=tmp_path)
+    assert rep["api_calls_made"] == 0
+    assert rep["revalidated_entries"] == 1
+
+    ta_after = load_language_overlay(tmp_path, "ta")["schemes"][s["id"]]
+    # Must move to 'translated', NEVER 'verified'
+    assert ta_after["status"] == "translated"
+    assert ta_after["pending_candidate"]["validation_status"] == "translated"
+    assert ta_after["pending_candidate"]["validation_errors"] == []
+
+    te_after = load_language_overlay(tmp_path, "te")["schemes"][s["id"]]
+    assert te_after["status"] == "verified"
+    assert te_after["approved_fields"]["approved_by"] == "prasanna"
+    assert te_after["approved_fields"]["reviewer_note"] == "Keep intact"
+
 

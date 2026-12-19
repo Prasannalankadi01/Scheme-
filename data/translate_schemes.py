@@ -16,6 +16,7 @@ from app.translation import (  # noqa: E402
     TARGET_LANGUAGES,
     calibrate_demo_validator,
     load_dataset_records,
+    revalidate_overlays,
     run_translation_pipeline,
     seed_demo_telugu,
 )
@@ -70,10 +71,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Backoff seconds before single retry on HTTP 429 (default: 5.0).",
     )
     parser.add_argument(
+        "--max-503-retries",
+        type=int,
+        default=1,
+        help="Maximum bounded retries on HTTP 503 UNAVAILABLE (default: 1; set 0 to disable).",
+    )
+    parser.add_argument(
+        "--retry-503-backoff",
+        type=float,
+        default=10.0,
+        help="Backoff seconds before bounded retry on HTTP 503 UNAVAILABLE (default: 10.0).",
+    )
+    parser.add_argument(
         "--max-langs-per-batch",
         type=int,
         default=None,
         help="Optional cap on target languages per batch (e.g. 6).",
+    )
+    parser.add_argument(
+        "--revalidate-only",
+        action="store_true",
+        help="Re-run offline validator against existing overlay candidates without calling Gemini.",
     )
     parser.add_argument(
         "--calibrate-demo",
@@ -117,6 +135,16 @@ def main(argv: list[str] | None = None) -> int:
     bt_fields = tuple(x.strip() for x in args.backtranslation_fields.split(",") if x.strip())
 
     schemes = load_dataset_records(dataset=args.dataset, scheme_ids=args.scheme_ids, limit=args.limit)
+    if args.revalidate_only:
+        report = revalidate_overlays(
+            schemes=schemes,
+            languages=langs,
+            overlay_dir=args.overlay_dir,
+            dry_run=args.dry_run,
+        )
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
     res = run_translation_pipeline(
         schemes=schemes,
         languages=langs,
@@ -129,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
         backtranslation_fields=bt_fields or ("eligibility_text", "benefit", "benefits_full"),
         timeout_seconds=args.timeout,
         retry_429_backoff_seconds=args.retry_429_backoff,
+        max_503_retries=args.max_503_retries,
+        retry_503_backoff_seconds=args.retry_503_backoff,
         max_langs_per_batch=args.max_langs_per_batch,
     )
 
