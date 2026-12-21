@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://jansahayak-ai-npid.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://scheme-1-8tzy.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
