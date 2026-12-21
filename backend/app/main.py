@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .api.admin import admin_router
 from .api.auth import auth_router
 from .api.routes import router, translate_texts
 from .core.config import settings
@@ -30,6 +31,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 app.include_router(auth_router)
+app.include_router(admin_router)
 app.include_router(router)
 
 

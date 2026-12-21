@@ -22,15 +22,19 @@ from app.translation import (
     compute_source_hash,
     derive_scheme_status,
     extract_translatable_source,
+    load_dataset_records,
     load_language_overlay,
     plan_language_batches,
+    promote_approved_records,
     reject_candidate,
     resolve_scheme_language,
     run_translation_pipeline,
     save_language_overlay,
     seed_demo_telugu,
     validate_scheme_translation,
+    validate_priority_manifest,
 )
+from app.translation.priority import PRIORITY_MANIFEST_PATH, build_priority_manifest
 from app.translation.translator import MASTER_DATASET_PATH, ClientCallResponse
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -477,16 +481,17 @@ def test_17_resolution_order_correctness():
         "pending_candidate": {"fields": _valid_te_translation(s), "source_hash": cur_hash, "validation_status": "needs_review"},
     }
     assert resolve_scheme_language(s, "te", nr_entry).fields["name"] == s["name"]
-    # Valid pending candidate -> translated, machine_translated=True
+    # Valid but unapproved candidate always falls back to English.
     tr_entry = {
         "status": "translated",
         "approved_fields": None,
         "pending_candidate": {"fields": _valid_te_translation(s), "source_hash": cur_hash, "validation_status": "translated"},
     }
     r_tr = resolve_scheme_language(s, "te", tr_entry)
-    assert r_tr.status == "translated"
-    assert r_tr.metadata["machine_translated"] is True
-    assert r_tr.fields["name"] != s["name"]
+    assert r_tr.status == "needs_review"
+    assert r_tr.source_kind == "english"
+    assert r_tr.metadata["machine_translated"] is False
+    assert r_tr.fields["name"] == s["name"]
     # Approved overlay -> verified, machine_translated=False
     ver_entry = {
         "status": "verified",
@@ -749,10 +754,24 @@ def test_21_and_22_review_approve_reject_notes_and_timestamps(tmp_path: Path, mo
     assert rej["audit_entry"]["note"] == "Needs cleaner Telugu phrasing"
     assert rej["audit_entry"]["at"]
 
+    # A subsequent successful revalidation creates a fresh, approvable candidate.
+    refreshed = load_language_overlay(tmp_path, "te")
+    refreshed_entry = refreshed["schemes"][s["id"]]
+    refreshed_entry["status"] = "translated"
+    refreshed_entry["source_hash"] = cur_hash
+    refreshed_entry["pending_candidate"] = {
+        "fields": cand_fields,
+        "source_hash": cur_hash,
+        "model": "gemini-3.1-flash-lite",
+        "validation_status": "translated",
+        "validation_errors": [],
+    }
+    save_language_overlay(tmp_path, "te", refreshed)
+
     # If atomic write crashes during approval, disk still holds candidate untouched
     monkeypatch.setattr("app.translation.overlay.os.replace", lambda a, b: (_ for _ in ()).throw(OSError("disk error")))
     with pytest.raises(OSError):
-        approve_candidate(scheme_id=s["id"], lang="te", reviewer="prasanna", note="Should rollback", overlay_dir=tmp_path)
+        approve_candidate(scheme=s, lang="te", reviewer="prasanna", note="Should rollback", overlay_dir=tmp_path)
     monkeypatch.undo()
     disk_before = load_language_overlay(tmp_path, "te")["schemes"][s["id"]]
     assert disk_before["approved_fields"] is None
@@ -760,7 +779,7 @@ def test_21_and_22_review_approve_reject_notes_and_timestamps(tmp_path: Path, mo
 
     # Successful approval promotes pending_candidate -> approved_fields and clears candidate
     app = approve_candidate(
-        scheme_id=s["id"],
+        scheme=s,
         lang="te",
         reviewer="prasanna",
         note="Verified against PM-KISAN portal",
@@ -771,6 +790,60 @@ def test_21_and_22_review_approve_reject_notes_and_timestamps(tmp_path: Path, mo
     assert app["approved_fields"]["reviewer_note"] == "Verified against PM-KISAN portal"
     assert app["approved_fields"]["approved_at"]
     assert app["pending_candidate"] is None
+
+
+def test_approval_rejects_unvalidated_stale_and_invalid_candidates(tmp_path: Path):
+    s = _sample_scheme()
+    cur_hash = compute_source_hash(s)
+
+    def save_candidate(directory: Path, source_hash: str, status: str, fields: dict[str, Any]) -> None:
+        save_language_overlay(
+            directory,
+            "te",
+            {
+                "version": 1,
+                "language": "te",
+                "schemes": {
+                    s["id"]: {
+                        "status": status,
+                        "source_hash": source_hash,
+                        "approved_fields": None,
+                        "pending_candidate": {
+                            "fields": fields,
+                            "source_hash": source_hash,
+                            "validation_status": status,
+                            "validation_errors": [],
+                        },
+                    }
+                },
+            },
+        )
+
+    needs_review_dir = tmp_path / "needs-review"
+    save_candidate(needs_review_dir, cur_hash, "needs_review", _valid_te_translation(s))
+    with pytest.raises(ValueError, match="has not passed validation"):
+        approve_candidate(scheme=s, lang="te", reviewer="reviewer", overlay_dir=needs_review_dir)
+
+    inconsistent_dir = tmp_path / "inconsistent-review-state"
+    save_candidate(inconsistent_dir, cur_hash, "translated", _valid_te_translation(s))
+    inconsistent = load_language_overlay(inconsistent_dir, "te")
+    inconsistent["schemes"][s["id"]]["status"] = "needs_review"
+    save_language_overlay(inconsistent_dir, "te", inconsistent)
+    with pytest.raises(ValueError, match="has not passed validation"):
+        approve_candidate(scheme=s, lang="te", reviewer="reviewer", overlay_dir=inconsistent_dir)
+
+    stale_dir = tmp_path / "stale"
+    old_hash = cur_hash
+    s["summary"] = "Updated English source summary."
+    save_candidate(stale_dir, old_hash, "translated", _valid_te_translation(s))
+    with pytest.raises(ValueError, match="source hash is stale"):
+        approve_candidate(scheme=s, lang="te", reviewer="reviewer", overlay_dir=stale_dir)
+
+    invalid_dir = tmp_path / "invalid"
+    current_hash = compute_source_hash(s)
+    save_candidate(invalid_dir, current_hash, "translated", {"name": "not a complete valid translation"})
+    with pytest.raises(ValueError, match="failed current validation"):
+        approve_candidate(scheme=s, lang="te", reviewer="reviewer", overlay_dir=invalid_dir)
 
 
 # 23. Missing-language retry requests ONLY the missing languages
@@ -1741,4 +1814,217 @@ def test_45_revalidate_only_offline_preserves_approvals_and_zero_calls(tmp_path:
     assert te_after["approved_fields"]["approved_by"] == "prasanna"
     assert te_after["approved_fields"]["reviewer_note"] == "Keep intact"
 
+
+def test_priority_manifest_is_balanced_and_priority_dataset_is_bounded():
+    master = json.loads(MASTER_DATASET_PATH.read_text(encoding="utf-8"))
+    manifest = json.loads(PRIORITY_MANIFEST_PATH.read_text(encoding="utf-8"))
+    validate_priority_manifest(manifest, master)
+    assert manifest == build_priority_manifest(master)
+    assert manifest == build_priority_manifest(master)
+    assert len(manifest["schemes"]) == 100
+    assert len({entry["scheme_id"] for entry in manifest["schemes"]}) == 100
+    assert sum(entry["level"] == "Central" for entry in manifest["schemes"]) == 50
+    assert sum(entry["state"] == "Andhra Pradesh" for entry in manifest["schemes"]) == 50
+    assert manifest["target_languages"] == list(TARGET_LANGUAGES)
+    assert manifest["planned_scheme_language_combinations"] == 1200
+    assert set(manifest["central_category_distribution"].values()) == {4, 5}
+    assert all(
+        "do not imply source verification" in entry["selection_rationale"]
+        for entry in manifest["schemes"]
+        if entry["level"] == "Central"
+    )
+    assert len(load_dataset_records(dataset="priority")) == 100
+
+
+def _approved_staging_entry(
+    scheme: dict[str, Any],
+    fields: dict[str, Any],
+    source_hash: str | None = None,
+) -> dict[str, Any]:
+    approved_hash = source_hash or compute_source_hash(scheme)
+    return {
+        "status": "verified",
+        "source_hash": approved_hash,
+        "approved_fields": {
+            "fields": fields,
+            "approved_source_hash": approved_hash,
+            "approved_by": "stage-e-reviewer",
+            "approved_at": "2026-01-02T03:04:05+00:00",
+            "reviewer_note": "Reviewed against the official source.",
+        },
+        "pending_candidate": None,
+        "audit_log": [{
+            "action": "approved",
+            "by": "stage-e-reviewer",
+            "at": "2026-01-02T03:04:05+00:00",
+            "approved_source_hash": approved_hash,
+        }],
+    }
+
+
+def test_promotion_is_dry_run_first_and_preserves_active_data_and_audit(tmp_path: Path):
+    s = _sample_scheme("priority-promote")
+    staging_dir = tmp_path / "staging"
+    active_dir = tmp_path / "active"
+    active_target = {
+        "status": "needs_review",
+        "source_hash": "older-hash",
+        "pending_candidate": {"fields": {"name": "unapproved active candidate"}},
+        "audit_log": [{"action": "preexisting", "by": "existing-reviewer"}],
+    }
+    unrelated = {"status": "needs_review", "audit_log": [{"action": "unrelated"}]}
+    save_language_overlay(
+        active_dir,
+        "te",
+        {"version": 1, "language": "te", "schemes": {
+            s["id"]: active_target,
+            "unrelated-scheme": unrelated,
+        }},
+    )
+    save_language_overlay(
+        staging_dir,
+        "te",
+        {"version": 1, "language": "te", "schemes": {
+            s["id"]: _approved_staging_entry(s, _valid_te_translation(s)),
+        }},
+    )
+
+    dry_run = promote_approved_records(
+        schemes=[s],
+        staging_dir=staging_dir,
+        active_dir=active_dir,
+        languages=["te"],
+    )
+    assert dry_run["dry_run"] is True
+    assert dry_run["eligible_count"] == 1
+    assert dry_run["promoted_count"] == 0
+    assert load_language_overlay(active_dir, "te")["schemes"][s["id"]] == active_target
+
+    applied = promote_approved_records(
+        schemes=[s],
+        staging_dir=staging_dir,
+        active_dir=active_dir,
+        languages=["te"],
+        dry_run=False,
+        promoter="release-reviewer",
+    )
+    assert applied["promoted_count"] == 1
+    active = load_language_overlay(active_dir, "te")["schemes"]
+    promoted = active[s["id"]]
+    assert promoted["approved_fields"]["approved_by"] == "stage-e-reviewer"
+    assert promoted["pending_candidate"] == active_target["pending_candidate"]
+    assert promoted["audit_log"][0] == active_target["audit_log"][0]
+    assert promoted["audit_log"][1]["action"] == "approved"
+    assert promoted["audit_log"][2]["action"] == "promoted"
+    assert promoted["audit_log"][2]["by"] == "release-reviewer"
+    assert active["unrelated-scheme"] == unrelated
+
+    repeated = promote_approved_records(
+        schemes=[s],
+        staging_dir=staging_dir,
+        active_dir=active_dir,
+        languages=["te"],
+        dry_run=False,
+    )
+    assert repeated["already_active_count"] == 1
+    assert repeated["promoted_count"] == 0
+    assert len(load_language_overlay(active_dir, "te")["schemes"][s["id"]]["audit_log"]) == 3
+
+
+def test_promotion_skips_unapproved_invalid_and_stale_records(tmp_path: Path):
+    unapproved = _sample_scheme("unapproved")
+    stale = _sample_scheme("stale")
+    invalid = _sample_scheme("invalid")
+    stale_hash = compute_source_hash(stale)
+    stale["summary"] = "Changed source after staging."
+
+    unapproved_entry = {
+        "status": "translated",
+        "source_hash": compute_source_hash(unapproved),
+        "approved_fields": None,
+        "pending_candidate": {
+            "fields": _valid_te_translation(unapproved),
+            "source_hash": compute_source_hash(unapproved),
+            "validation_status": "translated",
+        },
+    }
+    invalid_entry = _approved_staging_entry(invalid, {"name": "incomplete translation"})
+    stale_entry = _approved_staging_entry(stale, _valid_te_translation(stale), stale_hash)
+    staging_dir = tmp_path / "staging"
+    active_dir = tmp_path / "active"
+    save_language_overlay(
+        staging_dir,
+        "te",
+        {"version": 1, "language": "te", "schemes": {
+            unapproved["id"]: unapproved_entry,
+            stale["id"]: stale_entry,
+            invalid["id"]: invalid_entry,
+        }},
+    )
+
+    report = promote_approved_records(
+        schemes=[unapproved, stale, invalid],
+        staging_dir=staging_dir,
+        active_dir=active_dir,
+        languages=["te"],
+        dry_run=False,
+    )
+    assert report["eligible_count"] == 0
+    assert {item["reason"] for item in report["skipped"]} == {
+        "not_explicitly_approved",
+        "stale_source_hash",
+        "translation_validation_failed",
+    }
+    assert not (active_dir / "te.json").exists()
+
+
+def test_promotion_never_overwrites_an_existing_active_approval(tmp_path: Path):
+    s = _sample_scheme("active-approval-conflict")
+    current_hash = compute_source_hash(s)
+    old_active = {
+        "status": "verified",
+        "source_hash": current_hash,
+        "approved_fields": {
+            "fields": {"name": "Existing active approval"},
+            "approved_source_hash": current_hash,
+            "approved_by": "existing-reviewer",
+        },
+        "audit_log": [{"action": "existing-approval"}],
+    }
+    staging_dir = tmp_path / "staging"
+    active_dir = tmp_path / "active"
+    save_language_overlay(
+        staging_dir,
+        "te",
+        {"version": 1, "language": "te", "schemes": {
+            s["id"]: _approved_staging_entry(s, _valid_te_translation(s)),
+        }},
+    )
+    save_language_overlay(
+        active_dir,
+        "te",
+        {"version": 1, "language": "te", "schemes": {s["id"]: old_active}},
+    )
+
+    report = promote_approved_records(
+        schemes=[s],
+        staging_dir=staging_dir,
+        active_dir=active_dir,
+        languages=["te"],
+        dry_run=False,
+    )
+    assert report["promoted_count"] == 0
+    assert report["skipped"][0]["reason"] == "active_approval_conflict"
+    assert load_language_overlay(active_dir, "te")["schemes"][s["id"]] == old_active
+
+
+def test_promotion_rejects_duplicate_scheme_ids(tmp_path: Path):
+    s = _sample_scheme("duplicate")
+    with pytest.raises(ValueError, match="Duplicate scheme ID"):
+        promote_approved_records(
+            schemes=[s, s],
+            staging_dir=tmp_path / "staging",
+            active_dir=tmp_path / "active",
+            languages=["te"],
+        )
 

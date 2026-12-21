@@ -1,10 +1,8 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { Eye, EyeOff, KeyRound, Save } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { useApp } from "../contexts/AppContext";
+import { readProfileExtras, saveProfileExtras, useApp } from "../contexts/AppContext";
 import { useAuth } from "../contexts/AuthContext";
-import type { Key } from "../i18n";
 import { LANGUAGES } from "../languages";
 import { api } from "../services/api";
 import type { AuthUser, Lang, Profile } from "../types";
@@ -13,199 +11,394 @@ import {
   formatAuthError,
   GENDER_OPTIONS,
   INCOME_RANGES,
-  OCCUPATION_OPTIONS,
   STATES_28_LIST,
   UTS_8_LIST,
 } from "../utils/authHelpers";
 
 // [value, English, Telugu]
 type Option = [string, string, string];
-const STATES_28: Option[] = [
-  ["Andhra Pradesh", "Andhra Pradesh", "ఆంధ్రప్రదేశ్"],
-  ["Arunachal Pradesh", "Arunachal Pradesh", "అరుణాచల్ ప్రదేశ్"],
-  ["Assam", "Assam", "అస్సాం"],
-  ["Bihar", "Bihar", "బీహార్"],
-  ["Chhattisgarh", "Chhattisgarh", "ఛత్తీస్‌గఢ్"],
-  ["Goa", "Goa", "గోవా"],
-  ["Gujarat", "Gujarat", "గుజరాత్"],
-  ["Haryana", "Haryana", "హర్యానా"],
-  ["Himachal Pradesh", "Himachal Pradesh", "హిమాచల్ ప్రదేశ్"],
-  ["Jharkhand", "Jharkhand", "జార్ఖండ్"],
-  ["Karnataka", "Karnataka", "కర్ణాటక"],
-  ["Kerala", "Kerala", "కేరళ"],
-  ["Madhya Pradesh", "Madhya Pradesh", "మధ్యప్రదేశ్"],
-  ["Maharashtra", "Maharashtra", "మహారాష్ట్ర"],
-  ["Manipur", "Manipur", "మణిపూర్"],
-  ["Meghalaya", "Meghalaya", "మేఘాలయ"],
-  ["Mizoram", "Mizoram", "మిజోరం"],
-  ["Nagaland", "Nagaland", "నాగాలాండ్"],
-  ["Odisha", "Odisha", "ఒడిశా"],
-  ["Punjab", "Punjab", "పంజాబ్"],
-  ["Rajasthan", "Rajasthan", "రాజస్థాన్"],
-  ["Sikkim", "Sikkim", "సిక్కిం"],
-  ["Tamil Nadu", "Tamil Nadu", "తమిళనాడు"],
-  ["Telangana", "Telangana", "తెలంగాణ"],
-  ["Tripura", "Tripura", "త్రిపుర"],
-  ["Uttar Pradesh", "Uttar Pradesh", "ఉత్తర ప్రదేశ్"],
-  ["Uttarakhand", "Uttarakhand", "ఉత్తరాఖండ్"],
-  ["West Bengal", "West Bengal", "పశ్చిమ బెంగాల్"],
-];
-const UTS_8: Option[] = [
-  ["Andaman and Nicobar Islands", "Andaman and Nicobar Islands", "అండమాన్ మరియు నికోబార్ దీవులు"],
-  ["Chandigarh", "Chandigarh", "చండీగఢ్"],
-  ["Dadra & Nagar Haveli and Daman & Diu", "Dadra & Nagar Haveli and Daman & Diu", "దాద్రా & నగర్ హవేలీ మరియు దమన్ & దియు"],
-  ["Delhi", "Delhi", "ఢిల్లీ"],
-  ["Jammu and Kashmir", "Jammu and Kashmir", "జమ్మూ మరియు కాశ్మీర్"],
-  ["Ladakh", "Ladakh", "లడఖ్"],
-  ["Lakshadweep", "Lakshadweep", "లక్షద్వీప్"],
-  ["Puducherry", "Puducherry", "పుదుచ్చేరి"],
-];
-const options: Record<string, Option[]> = {
-  state: [...STATES_28, ...UTS_8],
-  occupation: [["student", "Student", "విద్యార్థి"], ["farmer", "Farmer", "రైతు"],
-    ["self_employed", "Self-employed", "స్వయం ఉపాధి"], ["employee", "Employee", "ఉద్యోగి"],
-    ["unemployed", "Unemployed", "నిరుద్యోగి"], ["retired", "Retired", "పదవీ విరమణ"]],
-  education: [["school", "School", "పాఠశాల"], ["intermediate", "Intermediate", "ఇంటర్మీడియట్"],
-    ["degree", "Degree", "డిగ్రీ"], ["postgraduate", "Postgraduate", "పోస్ట్ గ్రాడ్యుయేట్"]],
-  category: [["general", "General", "జనరల్"], ["obc", "BC / OBC", "బీసీ"], ["sc", "SC", "ఎస్సీ"], ["st", "ST", "ఎస్టీ"]],
-  gender: [["female", "Female", "స్త్రీ"], ["male", "Male", "పురుషుడు"], ["other", "Other", "ఇతర"]],
-  needs: [["education", "Education", "విద్య"], ["agriculture", "Farming", "వ్యవసాయం"],
-    ["health", "Health", "ఆరోగ్యం"], ["pension", "Pension", "పెన్షన్"], ["business", "Business", "వ్యాపారం"]],
-};
 
-function GuestProfileWizard() {
-  const { t, pick, profile, setProfile, consent, setConsent } = useApp();
+const OCCUPATIONS: Option[] = [
+  ["farmer", "Farmer", "రైతు"],
+  ["student", "Student", "విద్యార్థి"],
+  ["fisherman", "Fisherman", "మత్స్యకారుడు"],
+  ["weaver", "Weaver", "నేతన్న"],
+  ["daily_wage", "Daily wage worker", "దినసరి కూలీ"],
+  ["self_employed", "Self-employed", "స్వయం ఉపాధి"],
+  ["unemployed", "Unemployed", "నిరుద్యోగి"],
+  ["senior_citizen", "Senior citizen", "సీనియర్ సిటిజన్"],
+  ["other", "Other", "ఇతర"],
+];
+
+const CATEGORIES: Option[] = [
+  ["General", "General", "జనరల్"],
+  ["OBC", "BC / OBC", "బీసీ / OBC"],
+  ["SC", "SC", "ఎస్సీ"],
+  ["ST", "ST", "ఎస్టీ"],
+  ["EWS", "EWS", "EWS"],
+];
+
+const INSTITUTION_TYPES: Option[] = [
+  ["government", "Government", "ప్రభుత్వం"],
+  ["private", "Private", "ప్రైవేట్"],
+  ["aided", "Aided", "ఎయిడెడ్"],
+];
+
+function OccupationExtraFields({
+  occupation,
+  isTe,
+  values,
+  onChange,
+}: {
+  occupation: string;
+  isTe: boolean;
+  values: {
+    landOwnedAcres: string;
+    tenantFarmer: string;
+    studentClass: string;
+    institutionType: string;
+    lastExamPct: string;
+    fisheriesRegistered: string;
+    ownsBoat: string;
+  };
+  onChange: (patch: Partial<typeof values>) => void;
+}) {
+  const occ = occupation.toLowerCase();
+
+  if (occ === "farmer") {
+    return (
+      <div className="grid gap-4 rounded-xl border border-saffron/35 bg-saffron/5 p-4 sm:grid-cols-2">
+        <p className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-saffron">
+          {isTe ? "రైతు వివరాలు" : "Farmer details"}
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "సొంత భూమి (ఎకరాలు)" : "Land owned (acres)"}
+          </span>
+          <input
+            className="field"
+            type="number"
+            min={0}
+            step="any"
+            value={values.landOwnedAcres}
+            onChange={(e) => onChange({ landOwnedAcres: e.target.value })}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "కౌలు రైతా?" : "Tenant farmer?"}
+          </span>
+          <select
+            className="field"
+            value={values.tenantFarmer}
+            onChange={(e) => onChange({ tenantFarmer: e.target.value })}
+          >
+            <option value="">{isTe ? "ఎంచుకోండి" : "Select"}</option>
+            <option value="yes">{isTe ? "అవును" : "Yes"}</option>
+            <option value="no">{isTe ? "కాదు" : "No"}</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  if (occ === "student") {
+    return (
+      <div className="grid gap-4 rounded-xl border border-saffron/35 bg-saffron/5 p-4 sm:grid-cols-3">
+        <p className="sm:col-span-3 text-xs font-bold uppercase tracking-wide text-saffron">
+          {isTe ? "విద్యార్థి వివరాలు" : "Student details"}
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "తరగతి / కోర్సు" : "Class / Course"}
+          </span>
+          <input
+            className="field"
+            type="text"
+            placeholder={isTe ? "ఉదా: B.Tech / 10వ తరగతి" : "e.g., B.Tech / Class 10"}
+            value={values.studentClass}
+            onChange={(e) => onChange({ studentClass: e.target.value })}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "సంస్థ రకం" : "Institution type"}
+          </span>
+          <select
+            className="field"
+            value={values.institutionType}
+            onChange={(e) => onChange({ institutionType: e.target.value })}
+          >
+            <option value="">{isTe ? "ఎంచుకోండి" : "Select"}</option>
+            {INSTITUTION_TYPES.map(([val, en, te]) => (
+              <option key={val} value={val}>
+                {isTe ? te : en}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "గత పరీక్ష శాతం (%)" : "Last exam percentage (%)"}
+          </span>
+          <input
+            className="field"
+            type="number"
+            min={0}
+            max={100}
+            step="any"
+            value={values.lastExamPct}
+            onChange={(e) => onChange({ lastExamPct: e.target.value })}
+          />
+        </label>
+      </div>
+    );
+  }
+
+  if (occ === "fisherman") {
+    return (
+      <div className="grid gap-4 rounded-xl border border-saffron/35 bg-saffron/5 p-4 sm:grid-cols-2">
+        <p className="sm:col-span-2 text-xs font-bold uppercase tracking-wide text-saffron">
+          {isTe ? "మత్స్యకారుడి వివరాలు" : "Fisherman details"}
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "మత్స్య సహకార సంఘంలో నమోదు అయిందా?" : "Registered with fisheries society?"}
+          </span>
+          <select
+            className="field"
+            value={values.fisheriesRegistered}
+            onChange={(e) => onChange({ fisheriesRegistered: e.target.value })}
+          >
+            <option value="">{isTe ? "ఎంచుకోండి" : "Select"}</option>
+            <option value="yes">{isTe ? "అవును" : "Yes"}</option>
+            <option value="no">{isTe ? "కాదు" : "No"}</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">
+            {isTe ? "సొంత పడవ ఉందా?" : "Owns a boat?"}
+          </span>
+          <select
+            className="field"
+            value={values.ownsBoat}
+            onChange={(e) => onChange({ ownsBoat: e.target.value })}
+          >
+            <option value="">{isTe ? "ఎంచుకోండి" : "Select"}</option>
+            <option value="yes">{isTe ? "అవును" : "Yes"}</option>
+            <option value="no">{isTe ? "కాదు" : "No"}</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function GuestProfileForm() {
+  const { t, lang, pick, profile, setProfile, consent, setConsent } = useApp();
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Profile>(profile);
-  const [error, setError] = useState<keyof Profile | null>(null);
-  const label = ([, en, te]: Option) => pick({ label: en, label_te: te }, "label");
-  const set = (key: keyof Profile, value: unknown) => {
-    setDraft((d) => ({ ...d, [key]: value }));
-    setError(null);
-  };
+  const isTe = lang === "te";
 
-  const next = () => {
-    const required: (keyof Profile)[][] = [["age", "state"], ["occupation", "annual_income"], []];
-    const bad = required[step].find((key) => {
-      const value = draft[key];
-      if (value === null || value === "") return true;
-      if (key === "age") return Number(value) < 1 || Number(value) > 120 || !Number.isInteger(value);
-      return key === "annual_income" && (Number(value) < 0 || Number(value) > 1e9 || !Number.isInteger(value));
-    });
-    if (bad) return setError(bad);
-    setStep(step + 1);
-  };
-
-  const number = (key: "age" | "annual_income", title: Key) => (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium">{t(title)}</span>
-      <input className="field" type="number" min={0} inputMode="numeric" value={draft[key] ?? ""}
-        aria-invalid={error === key} onChange={(e) => set(key, e.target.value === "" ? null : Number(e.target.value))} />
-      {error === key && <span role="alert" className="text-sm text-rose-500">{t("required")}</span>}
-    </label>
+  const [age, setAge] = useState(profile.age != null ? String(profile.age) : "");
+  const [gender, setGender] = useState(profile.gender ?? "");
+  const [stateVal, setStateVal] = useState(profile.state ?? "");
+  const [district, setDistrict] = useState(profile.district ?? "");
+  const [occupation, setOccupation] = useState(profile.occupation ?? "");
+  const [annualIncome, setAnnualIncome] = useState(
+    profile.annual_income != null ? String(profile.annual_income) : "",
   );
-  const select = (key: "state" | "occupation" | "education" | "category" | "gender", title: Key) => (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium">{t(title)}</span>
-      <select className="field" value={draft[key] ?? ""} aria-invalid={error === key}
-        onChange={(e) => set(key, e.target.value || null)}>
-        <option value="">{t("select")}</option>
-        {key === "state" ? (
-          <>
-            <optgroup label="States (28)">
-              {STATES_28.map((o) => <option key={o[0]} value={o[0]}>{label(o)}</option>)}
-            </optgroup>
-            <optgroup label="Union Territories (8)">
-              {UTS_8.map((o) => <option key={o[0]} value={o[0]}>{label(o)}</option>)}
-            </optgroup>
-          </>
-        ) : (
-          options[key].map((o) => <option key={o[0]} value={o[0]}>{label(o)}</option>)
-        )}
-      </select>
-      {error === key && <span role="alert" className="text-sm text-rose-500">{t("required")}</span>}
-    </label>
+  const initialExtras = readProfileExtras(null);
+  const [category, setCategory] = useState(initialExtras.category ?? profile.category ?? "");
+  const [disabilityStatus, setDisabilityStatus] = useState<string>(
+    initialExtras.disability_status ?? profile.disability_status ?? "",
   );
+  const [extras, setExtras] = useState({
+    landOwnedAcres:
+      (initialExtras.land_owned_acres ?? profile.land_owned_acres) != null
+        ? String(initialExtras.land_owned_acres ?? profile.land_owned_acres)
+        : "",
+    tenantFarmer: initialExtras.tenant_farmer ?? profile.tenant_farmer ?? "",
+    studentClass: initialExtras.student_class ?? profile.student_class ?? "",
+    institutionType: initialExtras.institution_type ?? profile.institution_type ?? "",
+    lastExamPct:
+      (initialExtras.last_exam_percentage ?? profile.last_exam_percentage) != null
+        ? String(initialExtras.last_exam_percentage ?? profile.last_exam_percentage)
+        : "",
+    fisheriesRegistered:
+      initialExtras.fisheries_society_registered ?? profile.fisheries_society_registered ?? "",
+    ownsBoat: initialExtras.owns_boat ?? profile.owns_boat ?? "",
+  });
+  const [error, setError] = useState("");
 
-  const review: [Key, string | number | null][] = [
-    ["age", draft.age], ["state", draft.state], ["district", draft.district],
-    ["occupation", draft.occupation], ["income", draft.annual_income], ["education", draft.education],
-    ["category", draft.category], ["gender", draft.gender], ["needs", draft.needs.join(", ")],
-  ];
+  function handleSave(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    const ageNum = age.trim() ? Number(age) : null;
+    if (ageNum !== null && (!Number.isInteger(ageNum) || ageNum < 1 || ageNum > 120)) {
+      return setError(t("errAge"));
+    }
+    const incomeNum = annualIncome.trim() ? Number(annualIncome) : null;
+    if (incomeNum !== null && (Number.isNaN(incomeNum) || incomeNum < 0)) {
+      return setError(t("errIncome"));
+    }
+    if (!stateVal) {
+      return setError(isTe ? "దయచేసి రాష్ట్రాన్ని ఎంచుకోండి." : "Please select your State / UT.");
+    }
+
+    const updated: Profile = {
+      ...profile,
+      age: ageNum,
+      gender: gender || null,
+      state: stateVal || null,
+      district: district.trim() || null,
+      occupation: occupation || null,
+      annual_income: incomeNum,
+      category: category || null,
+      disability_status: (disabilityStatus as Profile["disability_status"]) || null,
+      land_owned_acres: extras.landOwnedAcres.trim() ? Number(extras.landOwnedAcres) : null,
+      tenant_farmer: (extras.tenantFarmer as Profile["tenant_farmer"]) || null,
+      student_class: extras.studentClass.trim() || null,
+      institution_type: (extras.institutionType as Profile["institution_type"]) || null,
+      last_exam_percentage: extras.lastExamPct.trim() ? Number(extras.lastExamPct) : null,
+      fisheries_society_registered:
+        (extras.fisheriesRegistered as Profile["fisheries_society_registered"]) || null,
+      owns_boat: (extras.ownsBoat as Profile["owns_boat"]) || null,
+    };
+
+    saveProfileExtras({
+      category: updated.category,
+      disability_status: updated.disability_status,
+      land_owned_acres: updated.land_owned_acres,
+      tenant_farmer: updated.tenant_farmer,
+      student_class: updated.student_class,
+      institution_type: updated.institution_type,
+      last_exam_percentage: updated.last_exam_percentage,
+      fisheries_society_registered: updated.fisheries_society_registered,
+      owns_boat: updated.owns_boat,
+      needs: updated.needs,
+    }, null);
+    try {
+      localStorage.setItem("profile", JSON.stringify(updated));
+    } catch {
+      /* ignore */
+    }
+    setConsent(true);
+    setProfile(updated);
+    navigate("/schemes");
+  }
 
   return (
-    <form className="glass mx-auto max-w-xl p-6" noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (step < 3) return next();
-        setProfile(draft);
-        navigate("/schemes");
-      }}>
-      <div className="mb-6 h-2 overflow-hidden rounded-full bg-slate-300 dark:bg-white/10"
-        role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={4}>
-        <motion.div className="h-full bg-gradient-to-r from-saffron to-emerald-brand" animate={{ width: `${(step + 1) * 25}%` }} />
+    <form className="glass mx-auto max-w-2xl space-y-4 p-6" onSubmit={handleSave} noValidate>
+      <div>
+        <h1 className="text-2xl font-extrabold">{t("profile")}</h1>
+        <p className="text-sm opacity-75">
+          {isTe
+            ? "మీ వివరాలను నమోదు చేయండి. మీకు అర్హత ఉన్న పథకాలు స్వయంచాలకంగా చూపబడతాయి."
+            : "Fill in your details to see schemes matching your profile automatically."}
+        </p>
       </div>
-      <AnimatePresence mode="wait">
-        <motion.div key={step} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} className="space-y-4">
-          {step === 0 && <>
-            {number("age", "age")}
-            {select("state", "state")}
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">{t("district")}</span>
-              <input className="field" maxLength={60} value={draft.district ?? ""} onChange={(e) => set("district", e.target.value || null)} />
-            </label>
-          </>}
-          {step === 1 && <>
-            {select("occupation", "occupation")}
-            {number("annual_income", "income")}
-            {select("education", "education")}
-          </>}
-          {step === 2 && <>
-            {select("gender", "gender")}
-            {select("category", "category")}
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">{t("needs")}</legend>
-              <div className="flex flex-wrap gap-2">
-                {options.needs.map((o) => {
-                  const on = draft.needs.includes(o[0]);
-                  return (
-                    <button type="button" key={o[0]} aria-pressed={on} className={on ? "btn-primary" : "btn-ghost"}
-                      onClick={() => set("needs", on ? draft.needs.filter((n) => n !== o[0]) : [...draft.needs, o[0]])}>
-                      {label(o)}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          </>}
-          {step === 3 && <>
-            <h2 className="text-xl font-bold">{t("review")}</h2>
-            <dl className="divide-y divide-slate-200 text-sm dark:divide-white/10">
-              {review.map(([key, value]) => (
-                <div key={key} className="flex justify-between gap-4 py-2">
-                  <dt className="opacity-60">{t(key)}</dt><dd className="font-semibold">{value || value === 0 ? value : "—"}</dd>
-                </div>
-              ))}
-            </dl>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              {t("consent")}
-            </label>
-          </>}
-        </motion.div>
-      </AnimatePresence>
-      <div className="mt-6 flex justify-between gap-3">
-        <button type="button" className="btn-ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>{t("back")}</button>
-        <button type="submit" className="btn-primary">{t(step === 3 ? "save" : "next")}</button>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t("age")}</span>
+          <input className="field" type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} />
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t("gender")}</span>
+          <select className="field" value={gender} onChange={(e) => setGender(e.target.value)}>
+            <option value="">{t("select")}</option>
+            {GENDER_OPTIONS.map(([val, en]) => (
+              <option key={val} value={val}>{pick({ label: en }, "label")}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t("state")} *</span>
+          <select className="field" value={stateVal} onChange={(e) => setStateVal(e.target.value)}>
+            <option value="">{t("select")}</option>
+            <optgroup label="States (28)">
+              {STATES_28_LIST.map((s) => <option key={s} value={s}>{pick({ label: s }, "label")}</option>)}
+            </optgroup>
+            <optgroup label="Union Territories (8)">
+              {UTS_8_LIST.map((s) => <option key={s} value={s}>{pick({ label: s }, "label")}</option>)}
+            </optgroup>
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t("district")}</span>
+          <input className="field" maxLength={60} value={district} onChange={(e) => setDistrict(e.target.value)} />
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t("occupation")}</span>
+          <select className="field" value={occupation} onChange={(e) => setOccupation(e.target.value)}>
+            <option value="">{t("select")}</option>
+            {OCCUPATIONS.map(([val, en, te]) => (
+              <option key={val} value={val}>{isTe ? te : en}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t("income")}</span>
+          <input className="field" type="number" min={0} value={annualIncome} onChange={(e) => setAnnualIncome(e.target.value)} />
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{isTe ? "సామాజిక వర్గం" : "Social category"}</span>
+          <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">{t("select")}</option>
+            {CATEGORIES.map(([val, en, te]) => (
+              <option key={val} value={val}>{isTe ? te : en}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{isTe ? "దివ్యాంగ స్థితి" : "Disability status"}</span>
+          <select className="field" value={disabilityStatus} onChange={(e) => setDisabilityStatus(e.target.value)}>
+            <option value="">{t("select")}</option>
+            <option value="no">{isTe ? "కాదు (No)" : "No"}</option>
+            <option value="yes">{isTe ? "అవును (Yes)" : "Yes"}</option>
+          </select>
+        </label>
       </div>
+
+      <OccupationExtraFields
+        occupation={occupation}
+        isTe={isTe}
+        values={extras}
+        onChange={(patch) => setExtras((prev) => ({ ...prev, ...patch }))}
+      />
+
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        {t("consent")}
+      </label>
+
+      <button type="submit" className="btn-primary">
+        <Save size={16} /> {t("save")}
+      </button>
     </form>
   );
 }
 
 function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
-  const { t, pick } = useApp();
+  const { t, lang, pick, profile, setProfile } = useApp();
   const { updateUserProfile } = useAuth();
+  const navigate = useNavigate();
+  const isTe = lang === "te";
 
   const [fullName, setFullName] = useState(initialUser.full_name);
   const [preferredLanguage, setPreferredLanguage] = useState<Lang>(initialUser.preferred_language);
@@ -215,6 +408,28 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
   const [district, setDistrict] = useState(initialUser.district ?? "");
   const [occupation, setOccupation] = useState(initialUser.occupation_category ?? "");
   const [incomeRange, setIncomeRange] = useState(initialUser.annual_income_range ?? "");
+  const initialExtras = readProfileExtras(initialUser.id);
+  const [category, setCategory] = useState(initialExtras.category ?? profile.category ?? "");
+  const [disabilityStatus, setDisabilityStatus] = useState<string>(
+    initialExtras.disability_status ?? profile.disability_status ?? "",
+  );
+  const [extras, setExtras] = useState({
+    landOwnedAcres:
+      (initialExtras.land_owned_acres ?? profile.land_owned_acres) != null
+        ? String(initialExtras.land_owned_acres ?? profile.land_owned_acres)
+        : "",
+    tenantFarmer: initialExtras.tenant_farmer ?? profile.tenant_farmer ?? "",
+    studentClass: initialExtras.student_class ?? profile.student_class ?? "",
+    institutionType: initialExtras.institution_type ?? profile.institution_type ?? "",
+    lastExamPct:
+      (initialExtras.last_exam_percentage ?? profile.last_exam_percentage) != null
+        ? String(initialExtras.last_exam_percentage ?? profile.last_exam_percentage)
+        : "",
+    fisheriesRegistered:
+      initialExtras.fisheries_society_registered ?? profile.fisheries_society_registered ?? "",
+    ownsBoat: initialExtras.owns_boat ?? profile.owns_boat ?? "",
+  });
+
   const [emailDisplay, setEmailDisplay] = useState(initialUser.email ?? "");
   const [mobileDisplay, setMobileDisplay] = useState(initialUser.mobile_number ?? "");
 
@@ -246,6 +461,18 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
         setIncomeRange(fresh.annual_income_range ?? "");
         setEmailDisplay(fresh.email ?? "");
         setMobileDisplay(fresh.mobile_number ?? "");
+        const freshExtras = readProfileExtras(fresh.id);
+        setCategory(freshExtras.category ?? "");
+        setDisabilityStatus(freshExtras.disability_status ?? "");
+        setExtras({
+          landOwnedAcres: freshExtras.land_owned_acres != null ? String(freshExtras.land_owned_acres) : "",
+          tenantFarmer: freshExtras.tenant_farmer ?? "",
+          studentClass: freshExtras.student_class ?? "",
+          institutionType: freshExtras.institution_type ?? "",
+          lastExamPct: freshExtras.last_exam_percentage != null ? String(freshExtras.last_exam_percentage) : "",
+          fisheriesRegistered: freshExtras.fisheries_society_registered ?? "",
+          ownsBoat: freshExtras.owns_boat ?? "",
+        });
       })
       .catch(() => {
         /* Fallback to AuthContext user state already loaded */
@@ -253,7 +480,7 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialUser.id]);
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
@@ -268,8 +495,22 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
       parsedAge = n;
     }
 
+    const extraPatch: Partial<Profile> = {
+      category: category || null,
+      disability_status: (disabilityStatus as Profile["disability_status"]) || null,
+      land_owned_acres: extras.landOwnedAcres.trim() ? Number(extras.landOwnedAcres) : null,
+      tenant_farmer: (extras.tenantFarmer as Profile["tenant_farmer"]) || null,
+      student_class: extras.studentClass.trim() || null,
+      institution_type: (extras.institutionType as Profile["institution_type"]) || null,
+      last_exam_percentage: extras.lastExamPct.trim() ? Number(extras.lastExamPct) : null,
+      fisheries_society_registered:
+        (extras.fisheriesRegistered as Profile["fisheries_society_registered"]) || null,
+      owns_boat: (extras.ownsBoat as Profile["owns_boat"]) || null,
+    };
+
     setProfileBusy(true);
     try {
+      saveProfileExtras(extraPatch, initialUser.id);
       await updateUserProfile({
         full_name: fullName.trim(),
         preferred_language: preferredLanguage,
@@ -280,7 +521,9 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
         occupation_category: occupation || null,
         annual_income_range: incomeRange || null,
       });
+      setProfile({ ...profile, ...extraPatch });
       setProfileSaved(true);
+      navigate("/schemes");
     } catch (err) {
       setProfileError(formatAuthError(err, t));
     } finally {
@@ -334,8 +577,15 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
           </div>
         )}
         {profileSaved && (
-          <div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-100">
-            {t("profileSavedMsg")}
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-100">
+            <span>{t("profileSavedMsg")}</span>
+            <button
+              type="button"
+              onClick={() => navigate("/schemes")}
+              className="font-bold underline"
+            >
+              {isTe ? "అర్హమైన పథకాలను చూడండి →" : "See eligible schemes →"}
+            </button>
           </div>
         )}
 
@@ -353,25 +603,13 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("fullName")} *</span>
-            <input
-              className="field"
-              maxLength={120}
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
+            <input className="field" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
           </label>
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("preferredLanguageLabel")}</span>
-            <select
-              className="field"
-              value={preferredLanguage}
-              onChange={(e) => setPreferredLanguage(e.target.value as Lang)}
-            >
+            <select className="field" value={preferredLanguage} onChange={(e) => setPreferredLanguage(e.target.value as Lang)}>
               {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
+                <option key={l.code} value={l.code}>{l.name}</option>
               ))}
             </select>
           </label>
@@ -380,23 +618,14 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("age")}</span>
-            <input
-              className="field"
-              type="number"
-              min={1}
-              max={120}
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
-            />
+            <input className="field" type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} />
           </label>
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("gender")}</span>
             <select className="field" value={gender} onChange={(e) => setGender(e.target.value)}>
               <option value="">{t("select")}</option>
               {GENDER_OPTIONS.map(([val, en]) => (
-                <option key={val} value={val}>
-                  {pick({ label: en }, "label")}
-                </option>
+                <option key={val} value={val}>{pick({ label: en }, "label")}</option>
               ))}
             </select>
           </label>
@@ -406,37 +635,26 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
               <option value="">{t("select")}</option>
               <optgroup label="States (28)">
                 {STATES_28_LIST.map((s) => (
-                  <option key={s} value={s}>
-                    {pick({ label: s }, "label")}
-                  </option>
+                  <option key={s} value={s}>{pick({ label: s }, "label")}</option>
                 ))}
               </optgroup>
               <optgroup label="Union Territories (8)">
                 {UTS_8_LIST.map((s) => (
-                  <option key={s} value={s}>
-                    {pick({ label: s }, "label")}
-                  </option>
+                  <option key={s} value={s}>{pick({ label: s }, "label")}</option>
                 ))}
               </optgroup>
             </select>
           </label>
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("district")}</span>
-            <input
-              className="field"
-              maxLength={60}
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-            />
+            <input className="field" maxLength={60} value={district} onChange={(e) => setDistrict(e.target.value)} />
           </label>
           <label className="block text-start">
-            <span className="mb-1 block text-sm font-medium">{t("occupationCategoryLabel")}</span>
+            <span className="mb-1 block text-sm font-medium">{t("occupation")}</span>
             <select className="field" value={occupation} onChange={(e) => setOccupation(e.target.value)}>
               <option value="">{t("select")}</option>
-              {OCCUPATION_OPTIONS.map(([val, en]) => (
-                <option key={val} value={val}>
-                  {pick({ label: en }, "label")}
-                </option>
+              {OCCUPATIONS.map(([val, en, te]) => (
+                <option key={val} value={val}>{isTe ? te : en}</option>
               ))}
             </select>
           </label>
@@ -445,19 +663,46 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
             <select className="field" value={incomeRange} onChange={(e) => setIncomeRange(e.target.value)}>
               <option value="">{t("select")}</option>
               {INCOME_RANGES.map(([val, key]) => (
-                <option key={val} value={val}>
-                  {t(key)}
-                </option>
+                <option key={val} value={val}>{t(key)}</option>
               ))}
               {hasCustomIncome && <option value={incomeRange}>{incomeRange}</option>}
             </select>
           </label>
+          <label className="block text-start">
+            <span className="mb-1 block text-sm font-medium">{isTe ? "సామాజిక వర్గం" : "Social category"}</span>
+            <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">{t("select")}</option>
+              {CATEGORIES.map(([val, en, te]) => (
+                <option key={val} value={val}>{isTe ? te : en}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-start">
+            <span className="mb-1 block text-sm font-medium">{isTe ? "దివ్యాంగ స్థితి" : "Disability status"}</span>
+            <select className="field" value={disabilityStatus} onChange={(e) => setDisabilityStatus(e.target.value)}>
+              <option value="">{t("select")}</option>
+              <option value="no">{isTe ? "కాదు (No)" : "No"}</option>
+              <option value="yes">{isTe ? "అవును (Yes)" : "Yes"}</option>
+            </select>
+          </label>
         </div>
 
-        <button type="submit" disabled={profileBusy} className="btn-primary">
-          <Save size={16} />
-          {profileBusy ? t("savingProfile") : t("saveProfileButton")}
-        </button>
+        <OccupationExtraFields
+          occupation={occupation}
+          isTe={isTe}
+          values={extras}
+          onChange={(patch) => setExtras((prev) => ({ ...prev, ...patch }))}
+        />
+
+        <div className="flex flex-wrap gap-3">
+          <button type="submit" disabled={profileBusy} className="btn-primary">
+            <Save size={16} />
+            {profileBusy ? t("savingProfile") : t("saveProfileButton")}
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => navigate("/schemes")}>
+            {isTe ? "అర్హమైన పథకాలను చూడండి" : "View matching schemes"}
+          </button>
+        </div>
       </form>
 
       <form className="glass space-y-4 p-6" onSubmit={handleChangePassword} noValidate>
@@ -499,25 +744,11 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("newPasswordLabel")}</span>
-            <input
-              className="field"
-              type={showPw ? "text" : "password"}
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-            />
+            <input className="field" type={showPw ? "text" : "password"} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
           </label>
           <label className="block text-start">
             <span className="mb-1 block text-sm font-medium">{t("confirmPasswordLabel")}</span>
-            <input
-              className="field"
-              type={showPw ? "text" : "password"}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-            />
+            <input className="field" type={showPw ? "text" : "password"} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
           </label>
         </div>
         <p className="text-start text-xs opacity-70">{t("passwordGuidance")}</p>
@@ -533,6 +764,6 @@ function AuthenticatedProfile({ initialUser }: { initialUser: AuthUser }) {
 
 export default function ProfilePage() {
   const { user } = useAuth();
-  if (!user) return <GuestProfileWizard />;
+  if (!user) return <GuestProfileForm />;
   return <AuthenticatedProfile initialUser={user} />;
 }

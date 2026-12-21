@@ -49,6 +49,55 @@ class ApplicationCreate(BaseModel):
 
 class ApplicationStatusUpdate(BaseModel):
     status: Literal["Submitted", "Under Review", "Approved", "Rejected"]
+    admin_remark: str | None = Field(default=None, max_length=1000)
+
+
+class DocumentReviewUpdate(BaseModel):
+    status: Literal["Pending", "Verified", "Rejected"]
+    review_reason: str | None = Field(default=None, max_length=500)
+
+
+class AnnouncementPayload(BaseModel):
+    title_en: str = Field(min_length=2, max_length=200)
+    title_te: str | None = Field(default=None, max_length=200)
+    body_en: str = Field(min_length=2, max_length=2000)
+    body_te: str | None = Field(default=None, max_length=2000)
+    is_active: bool = True
+
+
+class SchemeDocInput(BaseModel):
+    id: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+
+
+class SchemeStepInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    detail: str = Field(min_length=1, max_length=1000)
+
+
+class AdminSchemePayload(BaseModel):
+    id: str | None = Field(default=None, max_length=160)
+    name: str = Field(min_length=2, max_length=300)
+    level: Literal["State", "Central", "Union Territory"] = "State"
+    state: str = Field(min_length=1, max_length=80)
+    category: str = Field(min_length=1, max_length=80)
+    summary: str = Field(min_length=2, max_length=2000)
+    benefit: str | None = Field(default="", max_length=1000)
+    official_url: str | None = Field(default=None, max_length=500)
+    apply_url: str | None = Field(default=None, max_length=500)
+    source_document: str | None = Field(default="admin-entry", max_length=200)
+    verification_status: Literal["needs_verification", "verified", "demo"] = "needs_verification"
+    documents: list[SchemeDocInput] = Field(default_factory=list)
+    steps: list[SchemeStepInput] = Field(default_factory=list)
+    eligibility_text: str | None = Field(default="", max_length=2000)
+
+
+class SchemeVisibilityUpdate(BaseModel):
+    is_hidden: bool
+
+
+class UserBlockUpdate(BaseModel):
+    is_active: bool
 
 
 class SignupRequest(BaseModel):

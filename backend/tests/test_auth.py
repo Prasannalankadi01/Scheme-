@@ -14,7 +14,14 @@ from app.core.database import (
     UserSession,
     engine,
 )
-from app.core.migrations import MIGRATION_0001, MIGRATION_0002, applied_migrations, downgrade, upgrade
+from app.core.migrations import (
+    MIGRATION_0001,
+    MIGRATION_0002,
+    MIGRATION_0003,
+    applied_migrations,
+    downgrade,
+    upgrade,
+)
 from app.main import app
 
 
@@ -356,15 +363,15 @@ def test_application_ownership_and_legacy_null_rows(client: TestClient):
     assert any(x["application_id"] == app_a_id for x in list_a)
     assert all(x["application_id"] != legacy_id for x in list_a)
 
-    # User A gets 404 on legacy row patch & pdf
+    # User A gets 403 on legacy row patch (status updates are admin-only) & 404 on pdf
     assert client.patch(
         f"/api/applications/{legacy_id}",
         json={"status": "Under Review"},
         headers={"X-CSRF-Token": csrf_a},
-    ).status_code == 404
+    ).status_code == 403
     assert client.get(f"/api/applications/{legacy_id}/pdf").status_code == 404
 
-    # User B sees neither User A's app nor legacy row, and gets 404 on PATCH / PDF
+    # User B sees neither User A's app nor legacy row, gets 403 on PATCH & 404 on PDF
     with TestClient(app) as client_b:
         r_b = _signup(client_b, email="owner_b@example.com")
         assert r_b.status_code == 201
@@ -375,7 +382,7 @@ def test_application_ownership_and_legacy_null_rows(client: TestClient):
             f"/api/applications/{app_a_id}",
             json={"status": "Approved"},
             headers={"X-CSRF-Token": csrf_b},
-        ).status_code == 404
+        ).status_code == 403
         assert client_b.get(f"/api/applications/{app_a_id}/pdf").status_code == 404
         assert client_b.get(f"/api/applications/{legacy_id}/pdf").status_code == 404
 
@@ -477,10 +484,15 @@ def test_migrations_upgrade_downgrade_reupgrade(tmp_path):
     eng = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
     try:
         applied = upgrade(eng)
-        assert applied == [MIGRATION_0001, MIGRATION_0002]
+        assert applied == [MIGRATION_0001, MIGRATION_0002, MIGRATION_0003]
+        assert applied_migrations(eng) == [MIGRATION_0001, MIGRATION_0002, MIGRATION_0003]
+
+        # Downgrade reverts 0003_admin_panel first, preserving 0001 & 0002
+        rev3 = downgrade(eng)
+        assert rev3 == [MIGRATION_0003]
         assert applied_migrations(eng) == [MIGRATION_0001, MIGRATION_0002]
 
-        # Downgrade reverts 0002_user_sessions first, preserving 0001
+        # Downgrade reverts 0002_user_sessions next, preserving 0001
         rev2 = downgrade(eng)
         assert rev2 == [MIGRATION_0002]
         assert applied_migrations(eng) == [MIGRATION_0001]
@@ -490,9 +502,9 @@ def test_migrations_upgrade_downgrade_reupgrade(tmp_path):
         assert rev1 == [MIGRATION_0001]
         assert applied_migrations(eng) == []
 
-        # Re-upgrade restores both cleanly
+        # Re-upgrade restores all cleanly
         reup = upgrade(eng)
-        assert reup == [MIGRATION_0001, MIGRATION_0002]
-        assert applied_migrations(eng) == [MIGRATION_0001, MIGRATION_0002]
+        assert reup == [MIGRATION_0001, MIGRATION_0002, MIGRATION_0003]
+        assert applied_migrations(eng) == [MIGRATION_0001, MIGRATION_0002, MIGRATION_0003]
     finally:
         eng.dispose()

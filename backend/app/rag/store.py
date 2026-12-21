@@ -141,3 +141,8 @@ class VectorStore:
 @lru_cache
 def get_store() -> VectorStore:
     return VectorStore()
+
+
+def invalidate_store() -> None:
+    """Drop cached FAISS index so added/edited/hidden/deleted schemes take effect immediately."""
+    get_store.cache_clear()

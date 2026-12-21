@@ -23,6 +23,13 @@ from .overlay import (
     save_language_overlay,
     seed_demo_telugu,
 )
+from .priority import (
+    PRIORITY_MANIFEST_PATH,
+    build_priority_manifest,
+    load_priority_schemes,
+    validate_priority_manifest,
+)
+from .promotion import promote_approved_records
 from .resolver import ResolutionResult, resolve_scheme_language
 from .review import approve_candidate, get_review_detail, list_review_items, reject_candidate
 from .translator import (
@@ -52,6 +59,7 @@ __all__ = [
     "LANGUAGE_NAMES",
     "MACHINE_TRANSLATED_NOTICE",
     "OverlayCorruptError",
+    "PRIORITY_MANIFEST_PATH",
     "ResolutionResult",
     "SEEDED_BY_DEMO",
     "SEEDED_PROVENANCE_NOTE",
@@ -61,6 +69,7 @@ __all__ = [
     "ValidationResult",
     "approve_candidate",
     "atomic_write_json",
+    "build_priority_manifest",
     "calibrate_demo_validator",
     "compare_backtranslation",
     "compute_cost_report",
@@ -78,9 +87,11 @@ __all__ = [
     "list_review_items",
     "load_dataset_records",
     "load_language_overlay",
+    "load_priority_schemes",
     "load_pricing_config",
     "normalize_digits",
     "plan_language_batches",
+    "promote_approved_records",
     "reject_candidate",
     "resolve_scheme_language",
     "revalidate_overlays",
@@ -88,4 +99,5 @@ __all__ = [
     "save_language_overlay",
     "seed_demo_telugu",
     "validate_scheme_translation",
+    "validate_priority_manifest",
 ]

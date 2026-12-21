@@ -2,7 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Landmark, LogIn, LogOut, Moon, Sun, User, UserPlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { GuestOnlyRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import { GuestOnlyRoute, ProtectedRoute, AdminRoute } from "./components/ProtectedRoute";
 import { useApp } from "./contexts/AppContext";
 import { useAuth } from "./contexts/AuthContext";
 import type { Key } from "./i18n";
@@ -19,6 +19,14 @@ import ProfilePage from "./pages/Profile";
 import ResetPassword from "./pages/ResetPassword";
 import Schemes from "./pages/Schemes";
 import Signup from "./pages/Signup";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminLayout from "./pages/admin/AdminLayout";
+import AdminLogin from "./pages/admin/AdminLogin";
+import AdminSchemes from "./pages/admin/AdminSchemes";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AdminApplications from "./pages/admin/AdminApplications";
+import AdminDocuments from "./pages/admin/AdminDocuments";
+import AdminAnnouncements from "./pages/admin/AdminAnnouncements";
 import { api } from "./services/api";
 import type { Lang } from "./types";
 
@@ -49,6 +57,86 @@ export default function App() {
   async function handleLogout() {
     await logout();
     navigate("/", { replace: true });
+  }
+
+  if (location.pathname.startsWith("/admin")) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <Routes location={location}>
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminDashboard />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/schemes"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminSchemes />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminUsers />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/applications"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminApplications />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/documents"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminDocuments />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/announcements"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminAnnouncements />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/*"
+            element={
+              <AdminRoute>
+                <AdminLayout>
+                  <AdminDashboard />
+                </AdminLayout>
+              </AdminRoute>
+            }
+          />
+        </Routes>
+      </MotionConfig>
+    );
   }
 
   return (
@@ -151,9 +239,9 @@ export default function App() {
           exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.22 }} className="mx-auto max-w-6xl px-4 py-8">
           <Routes location={location}>
             <Route path="/" element={<Landing />} />
-            <Route path="/assistant" element={<Assistant />} />
-            <Route path="/schemes" element={<Schemes />} />
-            <Route path="/apply" element={<Guide />} />
+            <Route path="/assistant" element={<ProtectedRoute><Assistant /></ProtectedRoute>} />
+            <Route path="/schemes" element={<ProtectedRoute><Schemes /></ProtectedRoute>} />
+            <Route path="/apply" element={<ProtectedRoute><Guide /></ProtectedRoute>} />
 
             <Route path="/login" element={<GuestOnlyRoute><Login /></GuestOnlyRoute>} />
             <Route path="/signup" element={<GuestOnlyRoute><Signup /></GuestOnlyRoute>} />

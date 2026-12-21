@@ -6,11 +6,13 @@ from pathlib import Path
 from typing import Any
 
 from .config import DEFAULT_TRANSLATIONS_DIR, TARGET_LANGUAGES
+from .hashing import compute_source_hash
 from .overlay import (
     load_language_overlay,
     overlay_path,
     save_language_overlay,
 )
+from .validator import validate_scheme_translation
 
 
 def list_review_items(
@@ -80,7 +82,7 @@ def get_review_detail(
 
 def approve_candidate(
     *,
-    scheme_id: str,
+    scheme: dict[str, Any],
     lang: str,
     reviewer: str,
     note: str = "",
@@ -90,6 +92,10 @@ def approve_candidate(
     if not reviewer or not reviewer.strip():
         raise ValueError("Reviewer identity is required to approve a translation")
 
+    scheme_id = str(scheme.get("id") or "")
+    if not scheme_id:
+        raise ValueError("Canonical scheme record must have an ID")
+
     data = load_language_overlay(overlay_dir, lang)
     entry = data["schemes"].get(scheme_id)
     if not isinstance(entry, dict):
@@ -98,9 +104,28 @@ def approve_candidate(
     cand = entry.get("pending_candidate")
     if not isinstance(cand, dict) or not isinstance(cand.get("fields"), dict):
         raise ValueError(f"No pending candidate with translated fields for {scheme_id} ({lang})")
+    if (
+        entry.get("status") != "translated"
+        or cand.get("validation_status") != "translated"
+        or cand.get("validation_errors")
+    ):
+        raise ValueError(f"Candidate has not passed validation for {scheme_id} ({lang})")
+    if cand.get("rejected_at") or cand.get("rejected_by") or entry.get("status") == "rejected":
+        raise ValueError(f"Rejected candidate cannot be approved for {scheme_id} ({lang})")
+
+    current_hash = compute_source_hash(scheme)
+    cand_hash = cand.get("source_hash")
+    if cand_hash != current_hash or entry.get("source_hash") != current_hash:
+        raise ValueError(f"Candidate source hash is stale for {scheme_id} ({lang})")
+
+    validation = validate_scheme_translation(scheme, lang, cand["fields"])
+    if not validation.valid:
+        raise ValueError(
+            f"Candidate failed current validation for {scheme_id} ({lang}): "
+            f"{validation.errors}"
+        )
 
     now_iso = datetime.now(timezone.utc).isoformat()
-    cand_hash = cand.get("source_hash") or entry.get("source_hash")
     updated_entry = dict(entry)
     updated_entry["approved_fields"] = {
         "fields": cand["fields"],

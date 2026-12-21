@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { translateKey, type Key } from "../i18n";
 import { getLanguageMeta, isLang } from "../languages";
 import { api } from "../services/api";
-import type { AuthUser, Lang, Message, Profile } from "../types";
+import type { AuthUser, Lang, Message, Profile, Scheme } from "../types";
 
 const INCOME_MAP: Record<string, number> = {
   below_100000: 100000,
@@ -12,7 +12,34 @@ const INCOME_MAP: Record<string, number> = {
   above_800000: 1000000,
 };
 
+export const PROFILE_EXTRA_KEY = "profile_extra_v1";
+
+function extrasStorageKey(userId?: number | null): string {
+  return userId != null ? `${PROFILE_EXTRA_KEY}_u${userId}` : `${PROFILE_EXTRA_KEY}_guest`;
+}
+
+export function readProfileExtras(userId?: number | null): Partial<Profile> {
+  try {
+    const raw =
+      localStorage.getItem(extrasStorageKey(userId)) ??
+      localStorage.getItem(PROFILE_EXTRA_KEY);
+    return raw ? (JSON.parse(raw) as Partial<Profile>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveProfileExtras(extras: Partial<Profile>, userId?: number | null) {
+  try {
+    const serialized = JSON.stringify(extras);
+    localStorage.setItem(extrasStorageKey(userId), serialized);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function authUserToProfile(user: AuthUser): Profile {
+  const extras = readProfileExtras(user.id);
   let parsedIncome: number | null = null;
   if (user.annual_income_range) {
     if (user.annual_income_range in INCOME_MAP) {
@@ -27,16 +54,39 @@ export function authUserToProfile(user: AuthUser): Profile {
     district: user.district,
     occupation: user.occupation_category,
     annual_income: parsedIncome,
-    education: null,
-    category: null,
+    education: extras.education ?? null,
+    category: extras.category ?? null,
     gender: user.gender,
-    needs: [],
+    disability_status: extras.disability_status ?? null,
+    land_owned_acres: extras.land_owned_acres ?? null,
+    tenant_farmer: extras.tenant_farmer ?? null,
+    student_class: extras.student_class ?? null,
+    institution_type: extras.institution_type ?? null,
+    last_exam_percentage: extras.last_exam_percentage ?? null,
+    fisheries_society_registered: extras.fisheries_society_registered ?? null,
+    owns_boat: extras.owns_boat ?? null,
+    needs: extras.needs ?? [],
   };
 }
 
 export const emptyProfile: Profile = {
-  age: null, state: null, district: null, occupation: null, annual_income: null,
-  education: null, category: null, gender: null, needs: [],
+  age: null,
+  state: null,
+  district: null,
+  occupation: null,
+  annual_income: null,
+  education: null,
+  category: null,
+  gender: null,
+  disability_status: null,
+  land_owned_acres: null,
+  tenant_farmer: null,
+  student_class: null,
+  institution_type: null,
+  last_exam_percentage: null,
+  fisheries_society_registered: null,
+  owns_boat: null,
+  needs: [],
 };
 
 function read<T>(store: () => Storage, key: string, fallback: T): T {
@@ -99,6 +149,18 @@ function useAppState() {
   const [authProfile, setAuthProfile] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<Message[]>(() => read(session, "chat", []));
   const [uploads, setUploads] = useState<Record<string, string>>(() => read(session, "docs", {}));
+  const [savedSchemes, setSavedSchemes] = useState<Scheme[]>(() => read(local, "saved_schemes_v1", []));
+
+  const toggleSavedScheme = useCallback((scheme: Scheme) => {
+    setSavedSchemes((prev) => {
+      const exists = prev.some((s) => s.id === scheme.id);
+      return exists ? prev.filter((s) => s.id !== scheme.id) : [scheme, ...prev];
+    });
+  }, []);
+
+  const unsaveScheme = useCallback((schemeId: string) => {
+    setSavedSchemes((prev) => prev.filter((s) => s.id !== schemeId));
+  }, []);
 
   const langPersistRef = useRef<((next: Lang) => void) | null>(null);
   const registerLanguagePersist = useCallback((fn: ((next: Lang) => void) | null) => {
@@ -145,6 +207,7 @@ function useAppState() {
   }, [guestProfile, consent]);
   useEffect(() => { write(session, "chat", messages); }, [messages]);
   useEffect(() => { write(session, "docs", uploads); }, [uploads]);
+  useEffect(() => { write(local, "saved_schemes_v1", savedSchemes); }, [savedSchemes]);
 
   const getLangStore = useCallback((target: Lang): Record<string, string> => {
     let store = cacheRef.current.get(target);
@@ -255,6 +318,9 @@ function useAppState() {
     setMessages,
     uploads,
     setUploads,
+    savedSchemes,
+    toggleSavedScheme,
+    unsaveScheme,
     t,
     pick,
     pickLocalized,

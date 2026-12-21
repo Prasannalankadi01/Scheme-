@@ -145,6 +145,13 @@ def require_user(request: Request) -> dict:
     return user
 
 
+def require_admin(request: Request) -> dict:
+    user, _ = _authenticate_request(request, enforce_csrf=True)
+    if user.get("role") != "admin":
+        raise HTTPException(403, "Admin access required")
+    return user
+
+
 @auth_router.post("/auth/signup", status_code=201)
 def signup(body: SignupRequest, request: Request, response: Response):
     auth_rate_limiter.check(f"signup:ip:{_client_ip(request)}", max_requests=10, window_seconds=300)

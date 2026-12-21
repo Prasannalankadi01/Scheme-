@@ -5,21 +5,19 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Circle,
   Download,
   ExternalLink,
   FileText,
-  HelpCircle,
-  Upload,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Badge, LoadState, Ring, SchemePicker, useSchemeSelection } from "../components/ui";
+import EligibilityPanel from "../components/EligibilityPanel";
+import { Badge, LoadState, SchemePicker, useSchemeSelection } from "../components/ui";
 import { useApp } from "../contexts/AppContext";
 import { api } from "../services/api";
 import type { SavedApplication } from "../types";
-import { analyzeEligibility, getSchemeExtraFields } from "../utils/eligibilityHelpers";
+import { organizeSchemeDocuments } from "../utils/documentHelpers";
+import { getSchemeExtraFields } from "../utils/eligibilityHelpers";
 import { resolvePortalLinks, resolveSavedPortalLinks } from "../utils/portalLinks";
 
 const STEPS = [
@@ -32,7 +30,8 @@ const STEPS = [
 ] as const;
 
 export default function ApplyFlow() {
-  const { t, pick, pickLocalized, profile, uploads, setUploads } = useApp();
+  const { t, lang, pick, pickLocalized, profile } = useApp();
+  const isTe = lang === "te";
   const [params, setParams] = useSearchParams();
   const requestedScheme = params.get("scheme");
   const { scheme, result, options, query, setQuery, state, reload } = useSchemeSelection(requestedScheme);
@@ -40,8 +39,6 @@ export default function ApplyFlow() {
   const [step, setStep] = useState<number>(requestedScheme ? 1 : 0);
   const [form, setForm] = useState<Record<string, string>>({});
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [docError, setDocError] = useState("");
-  const [docBusy, setDocBusy] = useState("");
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [savedApp, setSavedApp] = useState<SavedApplication | null>(null);
@@ -65,9 +62,13 @@ export default function ApplyFlow() {
   }, [profile]);
 
   const extraFields = useMemo(() => (scheme ? getSchemeExtraFields(scheme) : []), [scheme]);
-  const analysis = useMemo(
-    () => (scheme ? analyzeEligibility(scheme, profile, result) : { comparisons: [], missingProfileFields: [] }),
-    [scheme, profile, result],
+  const docGroups = useMemo(
+    () => (scheme ? organizeSchemeDocuments(scheme) : { required: [], conditional: [] }),
+    [scheme],
+  );
+  const allGroups = useMemo(
+    () => [...docGroups.required, ...docGroups.conditional],
+    [docGroups],
   );
 
   if (state !== "ready" && !scheme) return <LoadState state={state} retry={reload} />;
@@ -79,9 +80,7 @@ export default function ApplyFlow() {
       : (result?.status ?? "needs_verification");
 
   const portal = resolvePortalLinks(scheme);
-  const totalDocs = scheme.documents.length;
-  const uploadedCount = scheme.documents.filter((d) => uploads[d.id]).length;
-  const docsPercent = totalDocs ? Math.round((uploadedCount / totalDocs) * 100) : 0;
+  const totalDocs = allGroups.length;
 
   const setField = (key: string, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -127,22 +126,6 @@ export default function ApplyFlow() {
     return Object.keys(errors).length === 0;
   }
 
-  async function uploadDoc(id: string, input: HTMLInputElement) {
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) return;
-    setDocError("");
-    setDocBusy(id);
-    try {
-      await api.validateDocument(file);
-      setUploads((all) => ({ ...all, [id]: file.name }));
-    } catch (e) {
-      setDocError(e instanceof Error ? e.message : t("retry"));
-    } finally {
-      setDocBusy("");
-    }
-  }
-
   async function handleSubmit() {
     if (!scheme || submitBusy) return;
     setSubmitBusy(true);
@@ -151,7 +134,7 @@ export default function ApplyFlow() {
       const uploadedDocs = scheme.documents.map((d) => ({
         id: d.id,
         name: pickLocalized(d, "name"),
-        filename: uploads[d.id] ?? null,
+        filename: null,
       }));
       const cleanForm: Record<string, unknown> = { ...form };
       if (form.age !== "") cleanForm.age = Number(form.age);
@@ -246,7 +229,7 @@ export default function ApplyFlow() {
         </motion.section>
       )}
 
-      {/* Step 1: Eligibility check */}
+      {/* Step 1: Eligibility check (no documents, no Aadhaar, asks only missing rule fields) */}
       {step === 1 && (
         <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -257,51 +240,11 @@ export default function ApplyFlow() {
             <Badge status={effectiveEligibilityStatus} />
           </div>
 
-          {effectiveEligibilityStatus === "needs_verification" && (
-            <p className="flex gap-2 rounded-xl bg-amber-400/15 p-3 text-sm">
-              <AlertTriangle size={18} className="shrink-0 text-amber-500" />
-              <span>{t("needsVerificationProceed")}</span>
-            </p>
-          )}
-
-          <h3 className="font-bold">{t("eligibilityCheckTitle")}</h3>
-          {analysis.comparisons.length > 0 ? (
-            <ul className="space-y-2 text-sm">
-              {analysis.comparisons.map((c) => (
-                <li key={c.id} className="flex gap-2 rounded-xl border border-slate-200 p-3 dark:border-white/10">
-                  {c.outcome === "match" ? (
-                    <Check size={18} className="shrink-0 text-emerald-brand" />
-                  ) : c.outcome === "mismatch" ? (
-                    <X size={18} className="shrink-0 text-rose-500" />
-                  ) : (
-                    <HelpCircle size={18} className="shrink-0 text-amber-500" />
-                  )}
-                  <div>
-                    <p className="font-semibold">{pick({ label: c.labelEn, label_te: c.labelTe }, "label")}</p>
-                    <p className="text-xs opacity-70">{pick({ detail: c.detailEn, detail_te: c.detailTe }, "detail")}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm opacity-75">{t("noRulesListed")}</p>
-          )}
+          <EligibilityPanel scheme={scheme} result={result} onProfileSaved={reload} />
 
           {scheme.source_meta?.eligibility_text && (
             <div className="rounded-xl bg-slate-200/60 p-3 text-xs whitespace-pre-line dark:bg-white/5">
               {scheme.source_meta.eligibility_text}
-            </div>
-          )}
-
-          {analysis.missingProfileFields.length > 0 && (
-            <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm space-y-2">
-              <p className="font-semibold">{t("missingProfileTitle")}</p>
-              <p className="text-xs opacity-80">
-                {analysis.missingProfileFields.map((f) => pick({ label: f.labelEn, label_te: f.labelTe }, "label")).join(", ")}
-              </p>
-              <Link className="btn-ghost !py-1.5 text-xs" to="/profile">
-                {t("updateProfileLink")}
-              </Link>
             </div>
           )}
 
@@ -430,68 +373,72 @@ export default function ApplyFlow() {
         </motion.form>
       )}
 
-      {/* Step 3: Documents */}
+      {/* Step 3: Read-only Required Documents (no uploads, no blocking) */}
       {step === 3 && (
         <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass p-5 space-y-4">
-          <div className="flex items-center gap-4">
-            <Ring percent={docsPercent} size={80} label={`${docsPercent}%`} />
-            <div>
-              <h2 className="text-xl font-bold">{t("checklist")}</h2>
-              <p className="text-sm opacity-75">
-                {t("docsProgress")}: {uploadedCount} / {totalDocs}
-              </p>
-            </div>
+          <div>
+            <h2 className="text-xl font-bold">
+              {isTe ? "అవసరమైన పత్రాలు (Required Documents)" : "Required Documents"}
+            </h2>
+            <p className="text-sm opacity-75">
+              {isTe
+                ? "అప్‌లోడ్ అవసరం లేదు. అధికారిక పోర్టల్‌లో దరఖాస్తు చేసేటప్పుడు వీటిని సిద్ధంగా ఉంచుకోండి."
+                : "No uploads are required here. Keep these documents ready when applying on the official portal."}
+            </p>
           </div>
-
-          {docError && <p role="alert" className="text-sm text-rose-500">{docError}</p>}
 
           {totalDocs === 0 ? (
             <p className="rounded-xl bg-amber-400/15 p-4 text-sm">{t("noDocsListed")}</p>
           ) : (
-            <>
-              <ul className="divide-y divide-slate-200 dark:divide-white/10">
-                {scheme.documents.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
-                    {uploads[d.id] ? <CheckCircle2 className="text-emerald-brand" /> : <Circle className="opacity-30" />}
-                    <div className="mr-auto min-w-0">
-                      <p className="font-semibold">{pickLocalized(d, "name")}</p>
-                      <p className="truncate text-xs opacity-60">
-                        {uploads[d.id] ? `${uploads[d.id]} · ${t("provided")}` : t("missing")}
-                      </p>
-                    </div>
-                    {uploads[d.id] ? (
-                      <button
-                        type="button"
-                        className="btn-ghost text-sm"
-                        onClick={() => setUploads((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== d.id)))}
-                      >
-                        {t("remove")}
-                      </button>
-                    ) : (
-                      <label className="btn-ghost text-sm focus-within:outline-2 focus-within:outline-saffron">
-                        <Upload size={15} /> {docBusy === d.id ? "…" : t("upload")}
-                        <input
-                          type="file"
-                          accept="application/pdf"
-                          className="sr-only"
-                          disabled={!!docBusy}
-                          onChange={(e) => uploadDoc(d.id, e.target)}
-                        />
-                      </label>
-                    )}
-                  </li>
+            <div className="space-y-5">
+              {(
+                [
+                  {
+                    title: isTe ? "తప్పనిసరి (Required)" : "Required",
+                    groups: docGroups.required,
+                    isConditional: false,
+                  },
+                  {
+                    title: isTe ? "వర్తిస్తే మాత్రమే (Only if applicable)" : "Only if applicable",
+                    groups: docGroups.conditional,
+                    isConditional: true,
+                  },
+                ] as const
+              )
+                .filter((sec) => sec.groups.length > 0)
+                .map((sec) => (
+                  <div key={sec.title} className="space-y-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wide opacity-70">{sec.title}</h3>
+                    <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 px-3 dark:divide-white/10 dark:border-white/10">
+                      {sec.groups.map((g) => (
+                        <li key={g.canonicalKey} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-semibold">{g.displayName}</p>
+                            {g.isAlternative && g.alternativeOptions && (
+                              <p className="text-xs font-medium text-saffron">
+                                {isTe ? "వీటిలో ఏదైనా ఒకటి: " : "Any one of these: "}
+                                {g.alternativeOptions.join(" / ")}
+                              </p>
+                            )}
+                            {g.conditionalHint && (
+                              <p className="text-xs opacity-65">
+                                {isTe ? g.conditionalHintTe : g.conditionalHint}
+                              </p>
+                            )}
+                          </div>
+                          {sec.isConditional && (
+                            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                              {isTe ? "వర్తిస్తే మాత్రమే" : "Only if applicable"}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
-              {uploadedCount < totalDocs && (
-                <p className="flex gap-2 rounded-xl bg-amber-400/15 p-3 text-sm">
-                  <AlertTriangle size={18} className="shrink-0 text-amber-500" />
-                  <span>{t("missingDocsWarning")}</span>
-                </p>
-              )}
-            </>
+            </div>
           )}
 
-          <p className="text-xs opacity-60">{t("privacy")}</p>
           <div className="flex justify-between gap-3 pt-2">
             <button type="button" className="btn-ghost" onClick={() => setStep(2)}>
               <ArrowLeft size={16} /> {t("back")}
@@ -530,7 +477,7 @@ export default function ApplyFlow() {
           </dl>
 
           <p className="flex items-center gap-2 text-sm">
-            <FileText size={16} /> {t("docsProgress")}: <b>{uploadedCount} / {totalDocs}</b>
+            <FileText size={16} /> {isTe ? "అవసరమైన పత్రాలు" : "Required documents"}: <b>{totalDocs}</b>
           </p>
 
           <p className="flex gap-2 rounded-xl bg-amber-400/15 p-3 text-sm">

@@ -160,6 +160,8 @@ async def scheme_finder(state: AgentState):
     categories = set(state["categories"])
     for passage in passages:
         sid = passage["scheme_id"]
+        if sid not in schemes:
+            continue
         score = passage["score"] + (0.25 if schemes[sid]["category"] in categories else 0.0)
         best[sid] = max(best.get(sid, 0.0), score)
     if categories:
@@ -243,8 +245,11 @@ def build_citations(state: AgentState) -> list[dict]:
             "document": p["document"], "page": p["page"],
             "scheme": p["scheme_name"], "demo": p["demo"],
         })
+    schemes = load_schemes()
     for result in state.get("eligibility", []):
-        scheme = load_schemes()[result["scheme_id"]]
+        scheme = schemes.get(result["scheme_id"])
+        if not scheme:
+            continue
         for c in result["checks"]:
             if c["source_document"]:
                 seen.setdefault((c["source_document"], c["source_page"]), {

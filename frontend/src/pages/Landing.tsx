@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   GraduationCap,
   HeartPulse,
+  Megaphone,
   Sprout,
   UserRound,
   Users,
@@ -17,6 +18,7 @@ import { Link } from "react-router-dom";
 import { Counter, TiltCard, rise, stagger } from "../components/ui";
 import { useApp } from "../contexts/AppContext";
 import { api } from "../services/api";
+import type { PublicAnnouncement } from "../types";
 
 const categories = [
   { icon: Sprout, q: "farmer", key: "catFarmers" as const },
@@ -31,10 +33,35 @@ const trust = ["trustLangs", "trustChecklist", "trustGuide"] as const;
 
 export default function Landing() {
   const { t, lang } = useApp();
-  const [schemeCount, setSchemeCount] = useState(0);
+  const [schemeCount, setSchemeCount] = useState<number | null>(null);
+  const [notices, setNotices] = useState<PublicAnnouncement[]>([]);
   useEffect(() => {
-    api.health().then((h) => setSchemeCount(h.schemes || 0)).catch(() => { });
+    let active = true;
+    let timer: number | undefined;
+    const fetchHealth = () => {
+      api
+        .health()
+        .then((h) => {
+          if (!active) return;
+          if (typeof h.schemes === "number" && h.schemes > 0) {
+            setSchemeCount(h.schemes);
+          } else {
+            timer = window.setTimeout(fetchHealth, 2000);
+          }
+        })
+        .catch(() => {
+          if (active) timer = window.setTimeout(fetchHealth, 2500);
+        });
+    };
+    fetchHealth();
+    return () => {
+      active = false;
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
+  useEffect(() => {
+    api.announcements(lang).then(setNotices).catch(() => setNotices([]));
+  }, [lang]);
   const steps = [
     { icon: UserRound, title: t("step1"), text: t("step1d") },
     { icon: Bot, title: t("step2"), text: t("step2d") },
@@ -43,6 +70,22 @@ export default function Landing() {
 
   return (
     <>
+      {notices.length > 0 && (
+        <section className="mb-6 space-y-2" aria-label="Announcements">
+          {notices.map((n) => (
+            <div
+              key={n.id}
+              className="glass flex items-start gap-3 border-saffron/40 bg-saffron/10 p-4 dark:bg-saffron/10"
+            >
+              <Megaphone size={18} className="mt-0.5 shrink-0 text-saffron" />
+              <div className="min-w-0 text-left">
+                <p className="text-sm font-bold text-ink dark:text-white">{n.title}</p>
+                <p className="text-xs opacity-85">{n.body}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       <section className="relative isolate py-12 text-center sm:py-20">
         <div className="aurora"><span /><span /><span /></div>
         <motion.h1 key={lang} variants={stagger} initial="hidden" animate="show"
@@ -111,7 +154,9 @@ export default function Landing() {
           {([[schemeCount, "statSchemes"], [5, "statAgents"], [13, "statLangs"]] as const).map(([value, key]) => (
             <div key={key} className="flex flex-col-reverse">
               <dt className="text-sm text-slate-600 dark:text-slate-300">{t(key)}</dt>
-              <dd className="text-4xl font-extrabold text-saffron"><Counter to={value} /></dd>
+              <dd className="text-4xl font-extrabold text-saffron">
+                {value === null ? "…" : <Counter to={value} />}
+              </dd>
             </div>
           ))}
         </dl>

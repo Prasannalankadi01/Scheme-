@@ -36,6 +36,7 @@ from .overlay import (
     overlay_path,
     save_language_overlay,
 )
+from .priority import load_priority_schemes
 from .validator import compare_backtranslation, validate_scheme_translation
 
 log = logging.getLogger(__name__)
@@ -283,8 +284,11 @@ def load_dataset_records(
 ) -> list[dict[str, Any]]:
     if dataset == "demo":
         records = json.loads(DEMO_DATASET_PATH.read_text(encoding="utf-8"))
-    elif dataset in ("master", "priority"):
+    elif dataset == "master":
         records = json.loads(MASTER_DATASET_PATH.read_text(encoding="utf-8"))
+    elif dataset == "priority":
+        master_records = json.loads(MASTER_DATASET_PATH.read_text(encoding="utf-8"))
+        records = load_priority_schemes(master_records)
     else:
         raise ValueError(f"Unsupported dataset: {dataset}")
 

@@ -19,7 +19,6 @@ export default function Login() {
   const [error, setError] = useState("");
 
   const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
-  const redirectTo = from?.pathname ? `${from.pathname}${from.search ?? ""}` : "/profile";
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -31,8 +30,15 @@ export default function Login() {
     }
     setBusy(true);
     try {
-      await login({ identifier: identifier.trim(), password, remember_me: rememberMe });
-      navigate(redirectTo, { replace: true });
+      const signedIn = await login({ identifier: identifier.trim(), password, remember_me: rememberMe });
+      if (from?.pathname) {
+        navigate(`${from.pathname}${from.search ?? ""}`, { replace: true });
+      } else {
+        const profileComplete = Boolean(
+          signedIn.state && signedIn.age != null && signedIn.occupation_category,
+        );
+        navigate(profileComplete ? "/schemes" : "/profile", { replace: true });
+      }
     } catch (err) {
       setError(formatAuthError(err, t, "login"));
     } finally {
@@ -127,9 +133,6 @@ export default function Login() {
               {t("signupNav")}
             </Link>
           </p>
-          <Link to="/schemes" className="btn-ghost w-full">
-            {t("continueAsGuest")}
-          </Link>
         </div>
       </form>
     </div>

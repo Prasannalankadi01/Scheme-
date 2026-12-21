@@ -7,18 +7,29 @@ import math
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from pypdf import PdfReader
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from ..catalog import get_catalog_facets, load_attribution, load_schemes, localize_scheme
+from ..catalog import (
+    get_catalog_facets,
+    increment_scheme_view,
+    load_attribution,
+    load_schemes,
+    localize_scheme,
+)
 from ..core.config import settings
 from ..core.database import (
+    Announcement,
+    DocumentRecord,
     create_application,
+    engine,
     get_application,
     list_applications,
     log_event,
-    update_application_status,
+    serialize_document,
 )
 from ..core.pdf import build_application_pdf
 from ..eligibility.engine import evaluate
@@ -89,11 +100,16 @@ def _filter_schemes(
     verification_status: str | None = None,
     lang: str = "en",
     q_native: str | None = None,
+    include_central: bool = False,
 ) -> list[dict]:
     needles = [value.strip().lower() for value in (q, q_native) if value and value.strip()]
     return [
         s for s in load_schemes().values()
-        if (not state or s["state"] == state)
+        if (
+            not state
+            or s["state"] == state
+            or (include_central and (s["level"] == "Central" or s["state"] == "All India"))
+        )
         and (not category or s["category"] == category)
         and (not level or s["level"] == level)
         and (not verification_status or _verification_status(s) == verification_status)
@@ -140,11 +156,12 @@ def browse_schemes(
     category: str | None = None,
     level: str | None = None,
     verification_status: str | None = None,
+    include_central: bool = False,
     lang: LangCode = "en",
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=60),
 ):
-    matched = _filter_schemes(q, state, category, level, verification_status, lang, q_native)
+    matched = _filter_schemes(q, state, category, level, verification_status, lang, q_native, include_central)
     total = len(matched)
     total_pages = max(1, math.ceil(total / page_size))
     safe_page = min(page, total_pages)
@@ -165,7 +182,9 @@ def browse_schemes(
 
 @router.get("/schemes/{scheme_id}")
 def scheme_detail(scheme_id: str, lang: LangCode = "en"):
-    return public(localize_scheme(get_or_404(scheme_id), lang))
+    scheme = get_or_404(scheme_id)
+    increment_scheme_view(scheme_id)
+    return public(localize_scheme(scheme, lang))
 
 
 def _sanitize_eligibility_results(results: list[dict]) -> list[dict]:
@@ -197,6 +216,18 @@ def check_eligibility(body: EligibilityRequest):
     return _sanitize_eligibility_results([evaluate(get_or_404(i), profile) for i in ids])
 
 
+def _uploads_dir():
+    path = settings.data_dir / "uploads"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _safe_filename(raw: str | None) -> str:
+    base = (raw or "document.pdf").replace("\\", "/").split("/")[-1]
+    cleaned = re.sub(r"[^\w.\- ()]+", "_", base).strip()
+    return (cleaned or "document.pdf")[:200]
+
+
 @router.post("/documents/validate")
 async def validate_document(
     file: UploadFile = File(...),
@@ -217,6 +248,142 @@ async def validate_document(
         return {"status": "provided_not_verified", "pages": pages}
     finally:
         await file.close()
+
+
+@router.post("/documents/upload", status_code=201)
+async def upload_document(
+    file: UploadFile = File(...),
+    doc_type_id: str = Form(..., min_length=1, max_length=60),
+    doc_label: str = Form(..., min_length=1, max_length=200),
+    scheme_id: str | None = Form(default=None, max_length=160),
+    current_user: dict = Depends(require_user),
+):
+    """Validate and save a PDF privately in data/uploads (never served publicly)."""
+    from datetime import datetime, timezone
+
+    limit = settings.max_upload_mb * 1024 * 1024
+    try:
+        data = await file.read(limit + 1)
+        if len(data) > limit:
+            raise HTTPException(413, f"File is larger than {settings.max_upload_mb} MB")
+        original = _safe_filename(file.filename)
+        if not original.lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
+            raise HTTPException(415, "Only PDF files are accepted")
+        try:
+            pages = len(PdfReader(io.BytesIO(data)).pages)
+        except Exception:
+            raise HTTPException(422, "This PDF is damaged or password protected")
+
+        storage_key = f"{uuid.uuid4().hex}.pdf"
+        target = (_uploads_dir() / storage_key).resolve()
+        uploads_root = _uploads_dir().resolve()
+        if uploads_root not in target.parents:
+            raise HTTPException(400, "Invalid upload path")
+        target.write_bytes(data)
+
+        now = datetime.now(timezone.utc)
+        with Session(engine) as session:
+            row = DocumentRecord(
+                user_id=current_user["id"],
+                scheme_id=scheme_id.strip() if scheme_id and scheme_id.strip() else None,
+                doc_type_id=doc_type_id.strip()[:60],
+                doc_label=doc_label.strip()[:200],
+                original_filename=original,
+                storage_key=storage_key,
+                size_bytes=len(data),
+                page_count=pages,
+                status="Pending",
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            return serialize_document(row)
+    finally:
+        await file.close()
+
+
+@router.get("/documents")
+def list_my_documents(current_user: dict = Depends(require_user)):
+    with Session(engine) as session:
+        rows = session.scalars(
+            select(DocumentRecord)
+            .where(DocumentRecord.user_id == current_user["id"])
+            .order_by(DocumentRecord.id.desc())
+        ).all()
+        return [serialize_document(r) for r in rows]
+
+
+@router.get("/documents/{doc_id}/file")
+def download_document_file(doc_id: int, current_user: dict = Depends(require_user)):
+    """Only the owning user or an admin can open a stored document."""
+    with Session(engine) as session:
+        row = session.get(DocumentRecord, doc_id)
+        if not row:
+            raise HTTPException(404, "Document not found")
+        if row.user_id != current_user["id"] and current_user.get("role") != "admin":
+            raise HTTPException(403, "You do not have permission to view this document")
+        uploads_root = _uploads_dir().resolve()
+        file_path = (uploads_root / row.storage_key).resolve()
+        if uploads_root not in file_path.parents or not file_path.is_file():
+            raise HTTPException(404, "Document file not found")
+        content = file_path.read_bytes()
+        safe_name = _safe_filename(row.original_filename)
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.delete("/documents/{doc_id}")
+def delete_document(doc_id: int, current_user: dict = Depends(require_user)):
+    """Let the owning user (or an admin) delete an uploaded document and its file."""
+    with Session(engine) as session:
+        row = session.get(DocumentRecord, doc_id)
+        if not row:
+            raise HTTPException(404, "Document not found")
+        if row.user_id != current_user["id"] and current_user.get("role") != "admin":
+            raise HTTPException(403, "You do not have permission to delete this document")
+        uploads_root = _uploads_dir().resolve()
+        file_path = (uploads_root / row.storage_key).resolve()
+        session.delete(row)
+        session.commit()
+    if uploads_root in file_path.parents and file_path.is_file():
+        try:
+            file_path.unlink()
+        except OSError:
+            log.warning("Could not delete upload file %s", file_path.name)
+    return {"status": "deleted", "id": doc_id}
+
+
+@router.get("/announcements")
+def list_public_announcements(lang: LangCode = "en"):
+    """Return active Home-page notices; fall back to English if selected language lacks translation."""
+    with Session(engine) as session:
+        rows = session.scalars(
+            select(Announcement)
+            .where(Announcement.is_active.is_(True))
+            .order_by(Announcement.updated_at.desc(), Announcement.id.desc())
+        ).all()
+        items = []
+        for r in rows:
+            use_te = lang == "te"
+            title = (r.title_te or "").strip() if use_te else ""
+            body = (r.body_te or "").strip() if use_te else ""
+            items.append({
+                "id": r.id,
+                "title": title or r.title_en,
+                "body": body or r.body_en,
+                "language": "te" if (title and body) else "en",
+                "updated_at": r.updated_at.isoformat(),
+            })
+        return items
 
 
 @router.post("/assistant/stream")
@@ -326,10 +493,26 @@ def change_application_status(
     body: ApplicationStatusUpdate,
     current_user: dict = Depends(require_user),
 ):
-    updated = update_application_status(application_id, body.status, current_user["id"])
-    if not updated:
-        raise HTTPException(404, "Application not found")
-    return updated
+    if current_user.get("role") != "admin":
+        raise HTTPException(403, "Only administrators can update application status")
+    from datetime import datetime, timezone
+    from ..core.database import ApplicationRecord, _serialize_application
+
+    with Session(engine) as session:
+        row = session.scalar(
+            select(ApplicationRecord).where(ApplicationRecord.application_id == application_id)
+        )
+        if not row:
+            raise HTTPException(404, "Application not found")
+        row.status = body.status
+        if body.admin_remark is not None:
+            row.admin_remark = body.admin_remark.strip() or None
+        now = datetime.now(timezone.utc)
+        row.reviewed_at = now
+        row.updated_at = now
+        session.commit()
+        session.refresh(row)
+        return _serialize_application(row)
 
 
 @router.get("/applications/{application_id}/pdf")

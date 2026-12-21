@@ -10,6 +10,7 @@ from .config import settings
 
 MIGRATION_0001 = "0001_auth_and_app_ownership"
 MIGRATION_0002 = "0002_user_sessions"
+MIGRATION_0003 = "0003_admin_panel"
 
 
 def _ensure_migration_table(conn) -> None:
@@ -189,6 +190,88 @@ def upgrade(target_engine: Engine) -> list[str]:
                 {"v": MIGRATION_0002, "ts": datetime.now(timezone.utc).isoformat()},
             )
             applied_now.append(MIGRATION_0002)
+
+        if MIGRATION_0003 not in done:
+            if _table_exists(conn, "users") and "role" not in _column_names(conn, "users"):
+                conn.execute(text(
+                    "ALTER TABLE users ADD COLUMN role VARCHAR(16) NOT NULL DEFAULT 'user'"
+                ))
+
+            if _table_exists(conn, "applications"):
+                app_cols = _column_names(conn, "applications")
+                if "admin_remark" not in app_cols:
+                    conn.execute(text("ALTER TABLE applications ADD COLUMN admin_remark TEXT"))
+                if "reviewed_at" not in app_cols:
+                    conn.execute(text("ALTER TABLE applications ADD COLUMN reviewed_at DATETIME"))
+
+            conn.execute(text(
+                """
+                CREATE TABLE IF NOT EXISTS scheme_overrides (
+                    scheme_id VARCHAR(160) NOT NULL PRIMARY KEY,
+                    action VARCHAR(16) NOT NULL DEFAULT 'edit',
+                    is_hidden BOOLEAN NOT NULL DEFAULT 0,
+                    is_deleted BOOLEAN NOT NULL DEFAULT 0,
+                    override_json TEXT,
+                    view_count INTEGER NOT NULL DEFAULT 0,
+                    updated_by INTEGER REFERENCES users(id),
+                    created_at DATETIME NOT NULL,
+                    updated_at DATETIME NOT NULL
+                )
+                """
+            ))
+
+            conn.execute(text(
+                """
+                CREATE TABLE IF NOT EXISTS documents (
+                    id INTEGER NOT NULL PRIMARY KEY,
+                    user_id INTEGER NOT NULL REFERENCES users(id),
+                    scheme_id VARCHAR(160),
+                    doc_type_id VARCHAR(60) NOT NULL,
+                    doc_label VARCHAR(200) NOT NULL,
+                    original_filename VARCHAR(255) NOT NULL,
+                    storage_key VARCHAR(64) NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    page_count INTEGER NOT NULL,
+                    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+                    review_reason TEXT,
+                    reviewed_by INTEGER REFERENCES users(id),
+                    reviewed_at DATETIME,
+                    created_at DATETIME NOT NULL,
+                    updated_at DATETIME NOT NULL
+                )
+                """
+            ))
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_documents_storage_key ON documents (storage_key)"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_documents_user_id ON documents (user_id)"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_documents_scheme_id ON documents (scheme_id)"
+            ))
+
+            conn.execute(text(
+                """
+                CREATE TABLE IF NOT EXISTS announcements (
+                    id INTEGER NOT NULL PRIMARY KEY,
+                    title_en VARCHAR(200) NOT NULL,
+                    title_te VARCHAR(200),
+                    body_en TEXT NOT NULL,
+                    body_te TEXT,
+                    is_active BOOLEAN NOT NULL DEFAULT 1,
+                    created_by INTEGER REFERENCES users(id),
+                    created_at DATETIME NOT NULL,
+                    updated_at DATETIME NOT NULL
+                )
+                """
+            ))
+
+            conn.execute(
+                text("INSERT INTO schema_migrations (version, applied_at) VALUES (:v, :ts)"),
+                {"v": MIGRATION_0003, "ts": datetime.now(timezone.utc).isoformat()},
+            )
+            applied_now.append(MIGRATION_0003)
     return applied_now
 
 
@@ -200,6 +283,20 @@ def downgrade(target_engine: Engine) -> list[str]:
         done = {
             r[0] for r in conn.execute(text("SELECT version FROM schema_migrations")).fetchall()
         }
+        if MIGRATION_0003 in done:
+            conn.execute(text("DROP TABLE IF EXISTS announcements"))
+            conn.execute(text("DROP INDEX IF EXISTS ix_documents_scheme_id"))
+            conn.execute(text("DROP INDEX IF EXISTS ix_documents_user_id"))
+            conn.execute(text("DROP INDEX IF EXISTS ix_documents_storage_key"))
+            conn.execute(text("DROP TABLE IF EXISTS documents"))
+            conn.execute(text("DROP TABLE IF EXISTS scheme_overrides"))
+            conn.execute(
+                text("DELETE FROM schema_migrations WHERE version = :v"),
+                {"v": MIGRATION_0003},
+            )
+            reverted.append(MIGRATION_0003)
+            return reverted
+
         if MIGRATION_0002 in done:
             conn.execute(text("DROP INDEX IF EXISTS ix_user_sessions_expires_at"))
             conn.execute(text("DROP INDEX IF EXISTS ix_user_sessions_user_id"))

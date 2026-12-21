@@ -470,8 +470,7 @@ def test_applications_save_track_and_pdf(client):
     assert any(a["application_id"] == app_id for a in listed)
 
     patched = client.patch(f"/api/applications/{app_id}", json={"status": "Under Review"}, headers=headers)
-    assert patched.status_code == 200
-    assert patched.json()["status"] == "Under Review"
+    assert patched.status_code == 403
 
     pdf_resp = client.get(f"/api/applications/{app_id}/pdf")
     assert pdf_resp.status_code == 200

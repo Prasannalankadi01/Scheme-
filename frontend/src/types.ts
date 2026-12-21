@@ -24,6 +24,17 @@ export interface Profile {
   education: string | null;
   category: string | null;
   gender: string | null;
+  disability_status?: "no" | "yes" | null;
+  // Farmer extras
+  land_owned_acres?: number | null;
+  tenant_farmer?: "yes" | "no" | null;
+  // Student extras
+  student_class?: string | null;
+  institution_type?: "government" | "private" | "aided" | null;
+  last_exam_percentage?: number | null;
+  // Fisherman extras
+  fisheries_society_registered?: "yes" | "no" | null;
+  owns_boat?: "yes" | "no" | null;
   needs: string[];
 }
 
@@ -65,7 +76,11 @@ export interface Scheme {
   summary: string;
   benefit?: string;
   official_url: string | null;
+  officialUrl?: string | null;
   apply_url?: string | null;
+  applyUrl?: string | null;
+  apply_url_type?: "form" | "website" | "MyScheme only" | "offline";
+  apply_mode?: "online" | "offline" | "myscheme";
   source_document: string;
   documents: { id: string; name: string }[];
   steps: { title: string; detail: string }[];
@@ -82,6 +97,9 @@ export interface UploadedDocRecord {
 
 export interface SavedApplication {
   application_id: string;
+  user_id?: number | null;
+  user_name?: string;
+  user_contact?: string | null;
   scheme_id: string;
   scheme_name: string;
   scheme_level: string;
@@ -90,6 +108,8 @@ export interface SavedApplication {
   official_apply_url: string | null;
   myscheme_url: string | null;
   status: ApplicationStatus;
+  admin_remark?: string | null;
+  reviewed_at?: string | null;
   applicant_name: string;
   form_data: Record<string, string | number | null | undefined>;
   uploaded_docs: UploadedDocRecord[];
@@ -130,6 +150,7 @@ export interface Eligibility {
   status: Status;
   checks: {
     rule_id: string;
+    field?: string;
     condition: string;
     condition_te: string;
     passed: boolean | null;
@@ -174,8 +195,105 @@ export interface AuthUser {
   occupation_category: string | null;
   annual_income_range: string | null;
   is_active: boolean;
+  role?: "user" | "admin";
+  applications_count?: number;
+  documents_count?: number;
   created_at: string;
   updated_at: string;
+}
+
+export type DocumentStatus = "Pending" | "Verified" | "Rejected";
+
+export interface StoredDocument {
+  id: number;
+  user_id: number;
+  user_name?: string;
+  user_contact?: string | null;
+  scheme_id: string | null;
+  doc_type_id: string;
+  doc_label: string;
+  original_filename: string;
+  size_bytes: number;
+  page_count: number;
+  status: DocumentStatus;
+  review_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnnouncementItem {
+  id: number;
+  title_en: string;
+  title_te: string | null;
+  body_en: string;
+  body_te: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicAnnouncement {
+  id: number;
+  title: string;
+  body: string;
+  language: "en" | "te";
+  updated_at: string;
+}
+
+export interface AdminScheme {
+  id: string;
+  name: string;
+  level: "State" | "Central" | "Union Territory";
+  state: string;
+  category: string;
+  summary: string;
+  benefit: string;
+  official_url: string | null;
+  apply_url: string | null;
+  source_document: string;
+  verification_status: "needs_verification" | "verified" | "demo";
+  documents: { id: string; name: string }[];
+  steps: { title: string; detail: string }[];
+  eligibility_text: string;
+  is_hidden: boolean;
+  is_deleted: boolean;
+  is_custom: boolean;
+  view_count: number;
+}
+
+export interface AdminSchemesResponse {
+  items: AdminScheme[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  facets: CatalogFacets;
+}
+
+export interface AdminDashboardData {
+  totals: {
+    users: number;
+    active_users: number;
+    blocked_users: number;
+    schemes: number;
+    hidden_schemes: number;
+    custom_schemes: number;
+    applications: number;
+    documents: number;
+    pending_documents: number;
+    active_announcements: number;
+  };
+  applications_by_status: { status: ApplicationStatus; count: number }[];
+  documents_by_status: { status: DocumentStatus; count: number }[];
+  most_viewed_schemes: {
+    scheme_id: string;
+    name: string;
+    category: string;
+    state: string;
+    view_count: number;
+  }[];
+  recent_applications: SavedApplication[];
 }
 
 export interface AuthResponse {

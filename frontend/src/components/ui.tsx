@@ -71,7 +71,7 @@ export function Badge({ status }: { status: Status }) {
 }
 
 /** Loads a single selected scheme + searchable picker options without loading thousands at once. */
-export function useSchemeSelection(requestedId: string | null) {
+export function useSchemeSelection(requestedId: string | null, requireExplicitSelection = false) {
   const { lang, profile } = useApp();
   const [scheme, setScheme] = useState<Scheme | null>(null);
   const [result, setResult] = useState<Eligibility | null>(null);
@@ -95,7 +95,7 @@ export function useSchemeSelection(requestedId: string | null) {
       });
       if (activeRequest !== requestId.current) return;
       setOptions(browse.items);
-      const targetId = requestedId || browse.items[0]?.id;
+      const targetId = requireExplicitSelection ? requestedId : requestedId || browse.items[0]?.id;
       if (!targetId) {
         setScheme(null);
         setResult(null);

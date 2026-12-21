@@ -1,0 +1,948 @@
+{
+  "version": 1,
+  "source_dataset": "data/schemes/processed/master_schemes.json",
+  "selection_policy": "Select 50 Central schemes with near-equal quotas across every available category (remainder goes to categories with the most records, ties by category name); rank within category by official URL, source metadata, source document, application URL, source completeness, and finally scheme ID. Include all 50 Andhra Pradesh schemes.",
+  "central_count": 50,
+  "andhra_pradesh_count": 50,
+  "target_languages": [
+    "te",
+    "hi",
+    "ta",
+    "kn",
+    "ml",
+    "bn",
+    "mr",
+    "gu",
+    "pa",
+    "or",
+    "ur",
+    "as"
+  ],
+  "planned_scheme_language_combinations": 1200,
+  "central_category_distribution": {
+    "agriculture": 5,
+    "banking_finance": 4,
+    "business": 5,
+    "education": 5,
+    "health": 4,
+    "housing": 4,
+    "other": 5,
+    "pension": 4,
+    "skills_employment": 5,
+    "social_welfare": 5,
+    "women_child": 4
+  },
+  "andhra_pradesh_category_distribution": {
+    "agriculture": 1,
+    "business": 5,
+    "education": 15,
+    "health": 2,
+    "housing": 2,
+    "pension": 10,
+    "skills_employment": 2,
+    "social_welfare": 11,
+    "women_child": 2
+  },
+  "schemes": [
+    {
+      "scheme_id": "hf-e-nam",
+      "name": "National Agriculture Market",
+      "level": "Central",
+      "state": "All India",
+      "category": "agriculture",
+      "source_hash": "fc0ba646960730a8bb06647abb5b5bdaf50fb34fa6a6aef50394b3f0c54ead9d",
+      "selection_rationale": "Balanced Central quota 5 from 80 agriculture schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-eebdsrs",
+      "name": "Establishment of Entrepreneur for Breed Development in Small Ruminant Sector (Sheep and Goat Farming)",
+      "level": "Central",
+      "state": "All India",
+      "category": "agriculture",
+      "source_hash": "4d5f98d7aff2670b2de570ed2db69b4aab424f455f3aa29e44ecc957d248861b",
+      "selection_rationale": "Balanced Central quota 5 from 80 agriculture schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-ersplsbsg",
+      "name": "Establishment of Regional Semen Production Laboratory and Semen Bank for sheep and goat",
+      "level": "Central",
+      "state": "All India",
+      "category": "agriculture",
+      "source_hash": "511d9f02a88f3011cf81590ec2fc0d6584af19e55b51c785df5eba4717c699c1",
+      "selection_rationale": "Balanced Central quota 5 from 80 agriculture schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-essb",
+      "name": "National Livestock Mission: Establishment of State Semen Bank",
+      "level": "Central",
+      "state": "All India",
+      "category": "agriculture",
+      "source_hash": "827e3d552fa766d44d919d089fe1710c5b6fe124d3f3bd4f4fa45bf46f7b770f",
+      "selection_rationale": "Balanced Central quota 5 from 80 agriculture schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-ppe",
+      "name": "National Livestock Mission: Promotion of Piggery Entrepreneur",
+      "level": "Central",
+      "state": "All India",
+      "category": "agriculture",
+      "source_hash": "c4a25e7464ff92c3682952271d1eadc34016a657667ccce3c4cb946f64b2f81d",
+      "selection_rationale": "Balanced Central quota 5 from 80 agriculture schemes; deterministic source-strength rank 5 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-pmmy",
+      "name": "Pradhan Mantri Mudra Yojana",
+      "level": "Central",
+      "state": "All India",
+      "category": "banking_finance",
+      "source_hash": "da2aeeafb4cc5750f538c96fb51d754c1cd618fe1e5d9868475925f2f6cf8f14",
+      "selection_rationale": "Balanced Central quota 4 from 28 banking_finance schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-kvps",
+      "name": "Kisan Vikas Patra Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "banking_finance",
+      "source_hash": "cd58b802eda2c89f8c1b68b346895f9c56ca0f606ad0707ce3350099e01a37fa",
+      "selection_rationale": "Balanced Central quota 4 from 28 banking_finance schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-nscs",
+      "name": "National Savings Certificates (VIII-Issue) Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "banking_finance",
+      "source_hash": "6f01e40ffd915cc298736f4c777b4a7e4d2416c9f822d3eac03ee4ba356be00d",
+      "selection_rationale": "Balanced Central quota 4 from 28 banking_finance schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-npsvs",
+      "name": "NPS Vatsalya Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "banking_finance",
+      "source_hash": "aa042a37bed46b4c6f68f83add56e9a231ccd0ef38545e9c2843ac1d53779421",
+      "selection_rationale": "Balanced Central quota 4 from 28 banking_finance schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-plisfaaci",
+      "name": "Production Linked Incentive (PLI) Scheme for Automobile and Auto Components Industry",
+      "level": "Central",
+      "state": "All India",
+      "category": "business",
+      "source_hash": "6944d389bd113d210df33be03b6b36ffaae80ac54e6515ae0e1b68092f2f26e9",
+      "selection_rationale": "Balanced Central quota 5 from 102 business schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-mda-fert",
+      "name": "Market Development Assistance",
+      "level": "Central",
+      "state": "All India",
+      "category": "business",
+      "source_hash": "7c8243db11da7e904d99f2814d7f222264515a606740ed13b06256ee6b296af9",
+      "selection_rationale": "Balanced Central quota 5 from 102 business schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-sui",
+      "name": "Stand-Up India",
+      "level": "Central",
+      "state": "All India",
+      "category": "business",
+      "source_hash": "afa04ce203c18da38a298bc3fb72989a2a364afae9ccefd027f896e51f29320b",
+      "selection_rationale": "Balanced Central quota 5 from 102 business schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-aa",
+      "name": "Advance Authorisation(AA)",
+      "level": "Central",
+      "state": "All India",
+      "category": "business",
+      "source_hash": "63ebc208b32690bbd7fe93f5bc2b1e9992299e6e37e1132a372b85080b595f4c",
+      "selection_rationale": "Balanced Central quota 5 from 102 business schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-prism-c2-fwmpkhttptt",
+      "name": "PRISM (Promoting Innovations in Individuals, Start-ups and MSMEs): Category-2: Fabrication of Working Model/Process Know-how/Testing & Trial/Patenting/Technology Transfer",
+      "level": "Central",
+      "state": "All India",
+      "category": "business",
+      "source_hash": "eb178fa01d5e6f879e7acf00a176d540aeccd11108fc4d164cf9c5564945185d",
+      "selection_rationale": "Balanced Central quota 5 from 102 business schemes; deterministic source-strength rank 5 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-shreshta-m2-ngoos",
+      "name": "Scheme For Residential Education For Students in High Schools in Targeted Areas (SHRESHTA): Mode 2 - NGO Operated Schools",
+      "level": "Central",
+      "state": "All India",
+      "category": "education",
+      "source_hash": "e275ad1d362c3053955c660814241eadaa838d27457ab9cb94dc12a869d8e1d8",
+      "selection_rationale": "Balanced Central quota 5 from 271 education schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-ies",
+      "name": "Institutions of Eminence scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "education",
+      "source_hash": "cb71d87157c6d508ad552fa3b00abf346f66afc39dae92002a02e09bcbb18d54",
+      "selection_rationale": "Balanced Central quota 5 from 271 education schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-inspire-f",
+      "name": "Innovation In Science Pursuit For Inspired Research (INSPIRE) - Fellowship",
+      "level": "Central",
+      "state": "All India",
+      "category": "education",
+      "source_hash": "323d5c5e163d91fd11439ff61388e57f4948b39b0e3e738cedd9f3d0050c5931",
+      "selection_rationale": "Balanced Central quota 5 from 271 education schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-inspire-ff",
+      "name": "Innovation In Science Pursuit For Inspired Research (INSPIRE) - Faculty Fellowship",
+      "level": "Central",
+      "state": "All India",
+      "category": "education",
+      "source_hash": "32f8666df9bbfe30191457da11cd339976602e1503ba32e10bcd45e6fa0ec98f",
+      "selection_rationale": "Balanced Central quota 5 from 271 education schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-nos-sc",
+      "name": "National Overseas Scholarship For Scheduled Caste Etc. Candidates",
+      "level": "Central",
+      "state": "All India",
+      "category": "education",
+      "source_hash": "70068c600eb59efea44664df6d560e7194e466ec46235dc030c6111f12c5e872",
+      "selection_rationale": "Balanced Central quota 5 from 271 education schemes; deterministic source-strength rank 5 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-nhis",
+      "name": "Niramaya Health Insurance Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "health",
+      "source_hash": "dbdaf9bd7b925bc55402b3e9bd483217205c54cc18cb22a10d37f09cfb421976",
+      "selection_rationale": "Balanced Central quota 4 from 34 health schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-avyay-napsc-hssc",
+      "name": "AVYAY - National Action Plan for Senior Citizens: Health and Shelter for Senior Citizens",
+      "level": "Central",
+      "state": "All India",
+      "category": "health",
+      "source_hash": "a4b466cbc5821cece9a01c6cdad62aa515b991b653fe2df2dbf4940e4b7d809b",
+      "selection_rationale": "Balanced Central quota 4 from 34 health schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-pmgkp",
+      "name": "Pradhan Mantri Garib Kalyan Package : Insurance Scheme For Health Workers Fighting COVID-19",
+      "level": "Central",
+      "state": "All India",
+      "category": "health",
+      "source_hash": "7bb13693725328cfca37f371ce2ba1db6f1759abbf206fe6fe6f3d7d0e8d0a3b",
+      "selection_rationale": "Balanced Central quota 4 from 34 health schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-pmbjp",
+      "name": "Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)",
+      "level": "Central",
+      "state": "All India",
+      "category": "health",
+      "source_hash": "bd84f9fccda1cf92ecba4ad99000ec54d74e462ffd8051dec7c61b8995135475",
+      "selection_rationale": "Balanced Central quota 4 from 34 health schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-dddrs",
+      "name": "Deen Dayal Disabled Rehabilitation Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "housing",
+      "source_hash": "4c50e14eaeda7c31222781a4ef87207aa8de6ef124753ab5c80636784bb4eab7",
+      "selection_rationale": "Balanced Central quota 4 from 10 housing schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-faishl",
+      "name": "Financial Assistance as Interest Subsidy on Home Loan",
+      "level": "Central",
+      "state": "All India",
+      "category": "housing",
+      "source_hash": "0a4c2b6e00bbaacf12be8d59f84ce43e0cf0cbdb2e42b9d2fb4e0149a7430578",
+      "selection_rationale": "Balanced Central quota 4 from 10 housing schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-pmay-g",
+      "name": "Pradhan Mantri Awaas Yojana - Gramin",
+      "level": "Central",
+      "state": "All India",
+      "category": "housing",
+      "source_hash": "67ac4b70849a78b07fb3112adc737cf6888a4a579c584a604900314866e42f82",
+      "selection_rationale": "Balanced Central quota 4 from 10 housing schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-chobcbg",
+      "name": "Construction of Hostels for OBC Boys and Girls",
+      "level": "Central",
+      "state": "All India",
+      "category": "housing",
+      "source_hash": "0ab99011df892b772f3827693968f46020e96e6b22f550a5833883a6d5211668",
+      "selection_rationale": "Balanced Central quota 4 from 10 housing schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-sdaocsg",
+      "name": "Scheme for Dronacharya Award for Outstanding Coaches in Sports and Games",
+      "level": "Central",
+      "state": "All India",
+      "category": "other",
+      "source_hash": "1ab3880cf4f5316b20937d631a3c36e6b5c6e09ad314251dfcf6f6afea4d89d9",
+      "selection_rationale": "Balanced Central quota 5 from 54 other schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-sfaifiinp",
+      "name": "Scheme of Financial Assistance to IHMs/FCIs/IITTM/ICI/NCHMCT/PSUs",
+      "level": "Central",
+      "state": "All India",
+      "category": "other",
+      "source_hash": "11b0df833052458c4f8a39e15ac8b981a5815cd89737f05d09072720d802808e",
+      "selection_rationale": "Balanced Central quota 5 from 54 other schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-mdckra",
+      "name": "Major Dhyan Chand Khel Ratna Award",
+      "level": "Central",
+      "state": "All India",
+      "category": "other",
+      "source_hash": "a82c39705675cc704c1c8f5576aae53d0a1e1f063070e19490c88f9231a0ad4c",
+      "selection_rationale": "Balanced Central quota 5 from 54 other schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-uhmmept",
+      "name": "Union Home Minister’s Medal for Excellence in Police Training",
+      "level": "Central",
+      "state": "All India",
+      "category": "other",
+      "source_hash": "5ce570bc6193e9ac179a6772ff07662b9dc01f77e9a13f8b3248cc216af05d7a",
+      "selection_rationale": "Balanced Central quota 5 from 54 other schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-nsc-sl",
+      "name": "National Science Chair- Science Leadership",
+      "level": "Central",
+      "state": "All India",
+      "category": "other",
+      "source_hash": "2b8af431d420c3510f66e6714fc2e7a646c97c7124ad26d072d7b4a014c6fda6",
+      "selection_rationale": "Balanced Central quota 5 from 54 other schemes; deterministic source-strength rank 5 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-igndps",
+      "name": "Indira Gandhi National Disability Pension Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "pension",
+      "source_hash": "a516d4a4d098a2330002967d94a519bf04b489abcf1b1991c948fbd2827ea38a",
+      "selection_rationale": "Balanced Central quota 4 from 10 pension schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-ignwps",
+      "name": "Indira Gandhi National Widow Pension Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "pension",
+      "source_hash": "92fa229387e0b5e83c817073a63fffcaa67c934dae0a2017d5ee21f6a9aae7d3",
+      "selection_rationale": "Balanced Central quota 4 from 10 pension schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-apy",
+      "name": "Atal Pension Yojana",
+      "level": "Central",
+      "state": "All India",
+      "category": "pension",
+      "source_hash": "752fdaf39e939e73b6de7b97c5f37514742c78ce2a28a17298649fc49c3aeb72",
+      "selection_rationale": "Balanced Central quota 4 from 10 pension schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-nsap-ignoaps",
+      "name": "NSAP - Indira Gandhi National Old Age Pension Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "pension",
+      "source_hash": "e5f0cb0aaf6e9a57edd02bdd0802d72f0cbc03586537a1d756daff643b47a2c3",
+      "selection_rationale": "Balanced Central quota 4 from 10 pension schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-icar-es",
+      "name": "ICAR Emeritus Scientist Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "skills_employment",
+      "source_hash": "ced9c79ea3cb16cc5bb953623cbd16092ef2cfca4bca41293f09ecf6a3d49ffd",
+      "selection_rationale": "Balanced Central quota 5 from 45 skills_employment schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-cbsp-stc",
+      "name": "Capacity Building For Service Providers - Skill Testing & Certification",
+      "level": "Central",
+      "state": "All India",
+      "category": "skills_employment",
+      "source_hash": "246bb8b1a3aa63b459983716fa2fa7511066d535823c9f52fd57c49eeeee3023",
+      "selection_rationale": "Balanced Central quota 5 from 45 skills_employment schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-deswinternship",
+      "name": "DESW Internship Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "skills_employment",
+      "source_hash": "6e79fd5d31a902925edd48783a550be0363eaa89abaffe735310bf2d26912a76",
+      "selection_rationale": "Balanced Central quota 5 from 45 skills_employment schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-pmfms",
+      "name": "Police Medal for Meritorious Service",
+      "level": "Central",
+      "state": "All India",
+      "category": "skills_employment",
+      "source_hash": "b5bcaec3555adf1933f905abff3cad0362fb5a20e36e2320fc3ab18a67d40d36",
+      "selection_rationale": "Balanced Central quota 5 from 45 skills_employment schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-sarsjr",
+      "name": "Scheme for Action Research and Studies on Judicial Reforms",
+      "level": "Central",
+      "state": "All India",
+      "category": "skills_employment",
+      "source_hash": "505c6f79347806488b74a1d6fc2d631ad4e55322e27ea370c22e151dcd5c3bd0",
+      "selection_rationale": "Balanced Central quota 5 from 45 skills_employment schemes; deterministic source-strength rank 5 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-i-mesa-eas",
+      "name": "Information, Monitoring, Evaluation and Social Audit (I-MESA): Evaluation and Studies",
+      "level": "Central",
+      "state": "All India",
+      "category": "social_welfare",
+      "source_hash": "fac4b6064f30fc0b7a9e489ca7401a2028a7dbe19631ad829ab31e43a35bee4f",
+      "selection_rationale": "Balanced Central quota 5 from 37 social_welfare schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-gghas",
+      "name": "Gharaunda-Group Home for Adults Scheme",
+      "level": "Central",
+      "state": "All India",
+      "category": "social_welfare",
+      "source_hash": "e1ec3507c27cdb3a1c00ae47755e2e93e3b67348b57597e2fbfbba65ed59738f",
+      "selection_rationale": "Balanced Central quota 5 from 37 social_welfare schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-sadppfaa",
+      "name": "Scheme Of Assistance To Disabled Persons For Purchase/Fitting Of Aids/Appliances",
+      "level": "Central",
+      "state": "All India",
+      "category": "social_welfare",
+      "source_hash": "fcc663aedec5a38e714ec7a37e04dc8829eacab1eb53c2f8ee22b42c0cef3300",
+      "selection_rationale": "Balanced Central quota 5 from 37 social_welfare schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-rmewf-penury",
+      "name": "RMEWF-Financial Assistance For Ex-Servicemen In Penury",
+      "level": "Central",
+      "state": "All India",
+      "category": "social_welfare",
+      "source_hash": "c2f5d4f70f327bc99cec9bb6df4f6ad2566a511b5ea5bf336153888e92dbc0c4",
+      "selection_rationale": "Balanced Central quota 5 from 37 social_welfare schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-cssipcra1scstpaa1",
+      "name": "Centrally Sponsored Scheme for Implementation of the Protection of Civil Rights Act, 1955 and the Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989",
+      "level": "Central",
+      "state": "All India",
+      "category": "social_welfare",
+      "source_hash": "4c176b6d849156c70e2d62498149b8f148be43fc7b644dd98cdf69536b95f4cc",
+      "selection_rationale": "Balanced Central quota 5 from 37 social_welfare schemes; deterministic source-strength rank 5 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-mssc",
+      "name": "Mahila Samman Savings Certificate",
+      "level": "Central",
+      "state": "All India",
+      "category": "women_child",
+      "source_hash": "b730a80cb8c79ab38ba26e4d5ae16779e508eec72bd910f7ba443a29f7b5d6fa",
+      "selection_rationale": "Balanced Central quota 4 from 13 women_child schemes; deterministic source-strength rank 1 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-widushi",
+      "name": "Women’s Instinct for Developing and Ushering in Scientific Heights & Innovation",
+      "level": "Central",
+      "state": "All India",
+      "category": "women_child",
+      "source_hash": "0c58a426186cc2a2d6c77b92dbd8d6de5f9ef39009a04466b3c1af4a133d7749",
+      "selection_rationale": "Balanced Central quota 4 from 13 women_child schemes; deterministic source-strength rank 2 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-prowis-i",
+      "name": "Indo-French Postdoctoral Research Programme for Women in Science",
+      "level": "Central",
+      "state": "All India",
+      "category": "women_child",
+      "source_hash": "8c253cfe056c08562ebf0f0db82e615a10a8983b22ae5f0945409ce5d69d903b",
+      "selection_rationale": "Balanced Central quota 4 from 13 women_child schemes; deterministic source-strength rank 3 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-prowis-ii",
+      "name": "Indo-French Visiting/Mobility Programme for Women in Science",
+      "level": "Central",
+      "state": "All India",
+      "category": "women_child",
+      "source_hash": "2df45282da62583cbb7ca4fa955578bb2590ec3b256993a6a70fb3c85175d37e",
+      "selection_rationale": "Balanced Central quota 4 from 13 women_child schemes; deterministic source-strength rank 4 prioritizes an official URL, populated source metadata, source document, application URL, and source completeness, with scheme ID as the final tie-breaker. These are selection signals only and do not imply source verification."
+    },
+    {
+      "scheme_id": "hf-15dsugt",
+      "name": "15 Days Skill Up-gradation Training",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "skills_employment",
+      "source_hash": "b360dde6dae113b0015d56e9ab2926765ded12f684696b8ed0c008af17c17b24",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-40shydcs",
+      "name": "40% Subsidy On Hank Yarn, Dyes & Chemicals Scheme",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "business",
+      "source_hash": "8c13133964264ccc98a7dc0032949144a06368d4c2da2beded9f4aa73a9b7b2d",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bms",
+      "name": "Bhargava Matching Scheme",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "business",
+      "source_hash": "6715cb0ac54f734830f170c0371ba8f7547ab6ff27cfcd2a2ace84a78c75d08c",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bse",
+      "name": "Bharati Scheme for Education - 1st Class to 5th Class",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "1b51937d2a00e54ca810e7745a47bafa32697d0a7fb8418c16409f4ffef11e5d",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bse-6c10c",
+      "name": "Bharati Scheme for Education - 6th Class to 10th Class",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "195941acd67cd2a443e26089737724cda91391a63c549589053bad6486159b4c",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bse-g",
+      "name": "Bharati Scheme for Education - Graduation",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "d1d3699397db686fa42d3a38acf2b3d7809a0f8c022b6c99a23fd013f408c9de",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bse-ie",
+      "name": "Bharati Scheme for Education - Intermediate or Equivalent",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "c3e6b07bd73963a0989707d5abba7e50997eca3ccbf43ff221a7dcb0732ee37b",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bse-pec",
+      "name": "Bharati Scheme for Education - Professional Education Course",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "7e636d17c0a4df4153013a81500f1a2a0291edbe3e7e740501667563e35af215",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bse-pg",
+      "name": "Bharati Scheme for Education - Post-Graduation",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "39da3da26700ea6e28c0ac7fd2df81fea7f544e6461a9d4afd2d59baa413d217",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bsepec-caf",
+      "name": "Bharati Scheme for Education Professional Education Course - Chartered Accountancy Final",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "b37fb3b867a6bfb10410aec547d3cfdf7850ef9a9c99e74423b21fdaf6fa05b8",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bsepec-cai",
+      "name": "Bharati Scheme for Education Professional Education Course - Chartered Accountancy Intern",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "abfcca700d14dd0754628b18b8cd02a894bae0007624b4f612678da3594f9e2b",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-bsmdo",
+      "name": "Bharati Scheme for Master’s Degree Overseas",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "16ae9ab75d4fe0da5a478aea8cffac9cbd938532739aa5833691e11e8e662574",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-cssu",
+      "name": "Chanakya Scheme for Swayam Upadhi",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "business",
+      "source_hash": "f92c394b1443e331846322beb9d7f587d7c0ecc6b6d3f4374ca9f7045bd5f25a",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-csusme-to",
+      "name": "Chanakya Swayam Upadhi Scheme for Micro Entrepreneurship - Transport Operator",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "business",
+      "source_hash": "65a837fafe47bde9ba276c5eef1dd5cb03fdc9148bf606b12c3870b7846fd2c0",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-ehsap",
+      "name": "Employee Health Scheme",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "health",
+      "source_hash": "757f36dd51a5621b0ea55bf5d90934c60f396c74ed662e97c3d0b955ee1ef6be",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-fseg",
+      "name": "Farmer Suicide Ex-Gratia",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "agriculture",
+      "source_hash": "8d7645fd105227248ee05e1090c7e8e1c20c03325cbc6ddb8f2490040529e111",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-gsae",
+      "name": "Gayathri Scheme for Academic Excellence",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "f638e5d12f1ca275cf21683356a1fcea0d804e37651e006a803ce1e796050ed9",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-gsfe",
+      "name": "Garuda Scheme for Funeral Expense",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "ba4132788547737ba8e1601cbfecc46448b4049a4d8adaab832fd132d82a3e1f",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-idp-andhra",
+      "name": "INDIRAMMA Disabled Pension (Rural)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "c73c3d8dc67e4b5f7f23fb83141b85ecbbde019bad760965ee0abd1cf2678e37",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-idp-u",
+      "name": "INDIRAMMA Disabled Pension (Urban)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "e0820a6fe75a4a755d2ef18625fdce54a612fef434064444bc38611c14787162",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-ioap",
+      "name": "INDIRAMMA Old Age Pension (Rural)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "af3d932cd5cf1ae61d18030d092feffa4edc5a59cf71247e99540632abe9c61a",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-ioap-u",
+      "name": "INDIRAMMA Old Age Pension (Urban)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "8bc213ec755d41c0fb3a7c57eaf427b6251335bcf7a29462a4559291b8f7a23e",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-iwp",
+      "name": "INDIRAMMA Weavers Pension (Rural)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "c6d1f3cae5d5d765bbccc2332858268c4bd4581fb612ab17cb75e582ac893cdd",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-iwp-andhra",
+      "name": "INDIRAMMA Widow Pension (Rural)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "0d734c9b99f62679b37d1a04ea7507a4179bb75b7d34bb852afe0e4f919738d5",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-iwp-u",
+      "name": "INDIRAMMA Weavers Pension (Urban)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "9090e903a6284d99c1fe4738987e77df42f0540b4b88b55510a74477c8e3af9d",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-iwp-urban",
+      "name": "INDIRAMMA Widow Pension (Urban)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "6d804c9bdaccd602f820a876cc8e331f24b782facbe1e8cb2795378672f5f148",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-kpsap",
+      "name": "Kalyanamastu Pathakam Scheme - Andhra Pradesh",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "bdfacae5484065f9dc6aa75d449d967cd2851524ab36f992700f28fe65ec6a8b",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-ksfs",
+      "name": "Kashyapa Scheme for Food & Shelter",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "housing",
+      "source_hash": "5fbf54b69691677b2f8b7997d0d92f43329ee243f58cf7ae65f87a10fa487113",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-mbsapbocwwb",
+      "name": "Maternity Benefit Scheme (APBOCWWB)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "women_child",
+      "source_hash": "e719977b389a91dc2f922878318508e53e1b12bdc3ac73c381e8e4f399b9a752",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-mgsapbocwwb",
+      "name": "Marriage Gift Scheme (APBOCWWB)",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "women_child",
+      "source_hash": "b4280c4b2c622eb7bbd0fb8275465f4658abb9f2f008818a82d5d749411b1542",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-paloadbocw",
+      "name": "Providing Artificial Limbs and Other Appliances to Disabled BOC Workers",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "c458969481a9c3f06d7fb6fe55458ba26f4824f66d6170d0ff1980a44965fa34",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-pegfsw",
+      "name": "Payment of Ex-Gratia to the Families of Suicidal Weavers",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "a6106d0e50adfcf3df2cb0a0850f6c28104eecdccf74e853aa3d0f8d4be78a57",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-pi",
+      "name": "Pedalandariki Illu",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "housing",
+      "source_hash": "35cf59d8361c5bf14d2e25795be0bff38a546fc29e4718a8a045ae6e54c127ff",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-pscbocw",
+      "name": "Providing Scholarships to Children of BOC Workers",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "6923a1ec97cfa2b84f6dbce6c428468c0e98f017f7cd4b55e9c69c219436061e",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-sasss",
+      "name": "Sanction of Adult Sticks to Senior Citizens",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "4c49ddaef3959191cab79ed9a76937581a91ebb3b0c0769142c130b3652d559f",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-sdpvc",
+      "name": "Sanctioning of Daisy Players to Visually Challenged",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "2a26770c66ccec2caef36aa66020034284fd0ce9ba1547526685123c06f2b830",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-semiampdnp",
+      "name": "Sanction of Enhancement of Marriage Incentive Awards for Marriages Between Persons with Differently Abled and Normal Persons",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "1d991f7fa7431736a5cdc43fee37d5bf7043cf8f8153278074636693f60402ee",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-sftfe",
+      "name": "Scheme for the Funeral Expenses",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "d231288d9a13dcd9a8f3d848cb86bc907e7f956af5b0c3d84ee6a091443aafe4",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-smcrcsc",
+      "name": "Sanctioning of M.C.R. Chappals to Senior Citizens",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "pension",
+      "source_hash": "3c740a3bfe7d5b20e058ef22552feaed98949dbad644ca067f6f97061fc2e058",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-smtwoc",
+      "name": "Sanction of Motorized Three Wheeler to Orthopedically Challenged",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "442432728c6a79df1f1f70e953a6eb45ca2b0da8f2257f8bc6dfd3bb9dbb13f5",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-solap",
+      "name": "Sanction of Laptops - Andhra Pradesh",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "ad35bfdc2494c60a1a7f5ff0c7a2319f2c0f0b46491089c9988a4de5a9e01681",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-sotooc",
+      "name": "Sanctioning of Tricycles of Orthopedically Challenged",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "5e1f6a120a209726ea217151da4e34ed71962230fc1cf9106579d88737a1133a",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-sprcddrbw",
+      "name": "Scheme to Provide Relief in Case of Death or Disability of Registered Building Workers",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "health",
+      "source_hash": "c3b3b931f9bf1101a934a3ce10a1aac7ebb73fc7a274d0c466eb8b3b85c75d75",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-sruw",
+      "name": "Scheme for Relief to the Un-registered Workers",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "3b92e412c7ec440108bc69aa694f407a4781b64f1994c00a647504f6ee4a4511",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-stphcsi",
+      "name": "Sanctioning of Touch Phone to Hearing Challenged – Speech Impaired",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "49988b91e998c734d67a3b767724163e7fb16524e57ce01e72d4b44f3496fa0e",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-swchwf",
+      "name": "Scheme for Wage Compensation to Handloom Weaver Families",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "business",
+      "source_hash": "2e227a5a05b4938534ae230439ced0bc73799ee2f81a47794f493e24362c8612",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-swlhps",
+      "name": "Scheme For Waiver Of Loans To Handloom And Powerloom Sector",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "b17e566d164b3f77b8f07d6ee8387be710c21a8dbfc747aca2c57f8f2d9e8a82",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-tdhrs",
+      "name": "Temporary Disability (Hospitalization) Relief Scheme",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "social_welfare",
+      "source_hash": "52810b3b82e0dfa2d104df0c928d2889601c2d7bfdcabd4dd59a77771d843f9f",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-vtd",
+      "name": "Vocational Training to the Dependents",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "skills_employment",
+      "source_hash": "a6db06ccf0f119f3e2d77c0e388f89d66b60269cbd684211f3c6d2747cae7d26",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    },
+    {
+      "scheme_id": "hf-vvsve",
+      "name": "Veda Vyasa Scheme for Vedic Education",
+      "level": "State",
+      "state": "Andhra Pradesh",
+      "category": "education",
+      "source_hash": "4e311b8184c820c2b046240b2e239c79e5968cea006de24b8e761a17a6e50b92",
+      "selection_rationale": "Included as part of the complete set of 50 Andhra Pradesh schemes requested; source verification status is not inferred."
+    }
+  ]
+}

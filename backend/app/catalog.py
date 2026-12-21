@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .core.config import settings
+from .core.database import SchemeOverride, engine
 from .translation.config import ALL_LANGUAGES, DEFAULT_TRANSLATIONS_DIR
 from .translation.overlay import (
     OverlayCorruptError,
@@ -66,8 +67,8 @@ def _load_json_list(path) -> list[dict]:
 
 
 @lru_cache
-def load_schemes() -> dict[str, dict]:
-    """Load the active scheme catalog once (demo-only in tests, live master catalog otherwise)."""
+def load_base_schemes() -> dict[str, dict]:
+    """Load the base read-only scheme catalog once (demo-only in tests, live master catalog otherwise)."""
     schemes: dict[str, dict] = {}
     rules_dir = settings.data_dir / "rules"
     demo_path = rules_dir / "demo_schemes.json"
@@ -94,6 +95,173 @@ def load_schemes() -> dict[str, dict]:
         for scheme in _load_json_list(demo_path):
             schemes[scheme["id"]] = scheme
     return _strip_scheme_language_fields(schemes)
+
+
+def _fetch_scheme_overrides() -> dict[str, SchemeOverride]:
+    from sqlalchemy import select
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    try:
+        with Session(engine) as session:
+            rows = session.scalars(select(SchemeOverride)).all()
+            return {r.scheme_id: r for r in rows}
+    except OperationalError:
+        return {}
+
+
+def _merge_override(base: dict[str, Any] | None, row: SchemeOverride) -> dict[str, Any] | None:
+    if not row.override_json:
+        return dict(base) if base is not None else None
+    try:
+        override = json.loads(row.override_json)
+    except json.JSONDecodeError:
+        return dict(base) if base is not None else None
+    if not isinstance(override, dict):
+        return dict(base) if base is not None else None
+    merged = dict(base) if base is not None else {}
+    merged.update(override)
+    merged.setdefault("id", row.scheme_id)
+    merged.setdefault("slug", row.scheme_id)
+    merged.setdefault("level", "State")
+    merged.setdefault("state", "All India")
+    merged.setdefault("category", "other")
+    merged.setdefault("categories", [merged["category"]])
+    merged.setdefault("summary", "")
+    merged.setdefault("official_url", None)
+    merged.setdefault("source_document", "admin-entry")
+    merged.setdefault("documents", [])
+    merged.setdefault("steps", [])
+    merged.setdefault("rules", [])
+    merged.setdefault("verification_status", "needs_verification")
+    # Ensure custom/edited schemes have searchable text for FAISS RAG indexing
+    if not merged.get("pages"):
+        text_parts = [
+            merged.get("name", ""),
+            merged.get("summary", ""),
+            merged.get("benefit", ""),
+            (merged.get("source_meta") or {}).get("eligibility_text", ""),
+        ]
+        joined = "\n".join(str(p) for p in text_parts if p)
+        if joined.strip():
+            merged["pages"] = [{"page": 1, "text": joined}]
+    return _strip_language_suffixed_fields(merged)
+
+
+def load_schemes() -> dict[str, dict]:
+    """Return active schemes with admin overrides applied (hidden/deleted excluded)."""
+    base = load_base_schemes()
+    overrides = _fetch_scheme_overrides()
+    if not overrides:
+        return base
+
+    result: dict[str, dict] = {}
+    for sid, scheme in base.items():
+        ov = overrides.get(sid)
+        if ov is None:
+            result[sid] = scheme
+            continue
+        if ov.is_deleted or ov.is_hidden:
+            continue
+        merged = _merge_override(scheme, ov)
+        if merged is not None:
+            result[sid] = merged
+
+    for sid, ov in overrides.items():
+        if sid in base or ov.is_deleted or ov.is_hidden:
+            continue
+        merged = _merge_override(None, ov)
+        if merged is not None:
+            result[sid] = merged
+    return result
+
+
+def load_schemes_cache_clear() -> None:
+    load_base_schemes.cache_clear()
+    get_catalog_facets.cache_clear()
+
+
+load_schemes.cache_clear = load_schemes_cache_clear  # type: ignore[attr-defined]
+
+
+def load_admin_schemes(*, include_deleted: bool = False) -> list[dict]:
+    """Return all schemes with admin metadata (is_hidden, is_deleted, is_custom, view_count)."""
+    base = load_base_schemes()
+    overrides = _fetch_scheme_overrides()
+    items: list[dict] = []
+
+    for sid, scheme in base.items():
+        ov = overrides.get(sid)
+        if ov and ov.is_deleted and not include_deleted:
+            continue
+        merged = _merge_override(scheme, ov) if (ov and ov.override_json) else dict(scheme)
+        if merged is None:
+            continue
+        merged["_admin"] = {
+            "is_hidden": bool(ov.is_hidden) if ov else False,
+            "is_deleted": bool(ov.is_deleted) if ov else False,
+            "is_custom": False,
+            "view_count": int(ov.view_count) if ov else 0,
+        }
+        items.append(merged)
+
+    for sid, ov in overrides.items():
+        if sid in base:
+            continue
+        if ov.is_deleted and not include_deleted:
+            continue
+        merged = _merge_override(None, ov)
+        if merged is None:
+            continue
+        merged["_admin"] = {
+            "is_hidden": bool(ov.is_hidden),
+            "is_deleted": bool(ov.is_deleted),
+            "is_custom": True,
+            "view_count": int(ov.view_count),
+        }
+        items.append(merged)
+    return items
+
+
+def increment_scheme_view(scheme_id: str) -> None:
+    """Increment the view counter for a scheme safely in SQLite."""
+    from datetime import datetime, timezone
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    now = datetime.now(timezone.utc)
+    try:
+        with Session(engine) as session:
+            row = session.get(SchemeOverride, scheme_id)
+            if row is None:
+                row = SchemeOverride(
+                    scheme_id=scheme_id,
+                    action="view",
+                    is_hidden=False,
+                    is_deleted=False,
+                    override_json=None,
+                    view_count=1,
+                    created_at=now,
+                    updated_at=now,
+                )
+                session.add(row)
+            else:
+                row.view_count = int(row.view_count or 0) + 1
+                row.updated_at = now
+            session.commit()
+    except OperationalError:
+        pass
+
+
+def invalidate_scheme_cache() -> None:
+    """Clear facet and RAG/FAISS caches after any admin scheme mutation."""
+    get_catalog_facets.cache_clear()
+    try:
+        from .rag.store import invalidate_store
+
+        invalidate_store()
+    except Exception:
+        pass
 
 
 @lru_cache

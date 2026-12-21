@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .config import (
-    MACHINE_TRANSLATED_NOTICE,
     SCALAR_TRANSLATABLE_FIELDS,
     SEEDED_BY_DEMO,
     STALE_NOTICE,
@@ -227,7 +226,7 @@ def resolve_scheme_language(
             },
         )
 
-    # 4 & 5. Hash-matched pending machine-translated candidate (never verified)
+    # 4 & 5. Pending candidates are never served before explicit human approval.
     if isinstance(candidate, dict) and isinstance(candidate.get("fields"), dict):
         cand_hash = candidate.get("source_hash")
         if cand_hash != current_hash:
@@ -256,27 +255,6 @@ def resolve_scheme_language(
             or val_status == "rejected"
             or (overlay_entry or {}).get("status") == "rejected"
         )
-        if val_status == "translated" and not is_rejected:
-            # 4. Matching pending candidate -> serve as "translated" with machine note
-            fields = _merge_selected_fields(english_src, candidate["fields"], set(english_src.keys()))
-            return ResolutionResult(
-                lang=lang,
-                status="translated",
-                source_kind="pending_candidate",
-                fields=fields,
-                metadata={
-                    "lang": lang,
-                    "status": "translated",
-                    "source_hash": current_hash,
-                    "model": candidate.get("model"),
-                    "machine_translated": True,
-                    "machine_translation_note": MACHINE_TRANSLATED_NOTICE,
-                    "stale": False,
-                    "stale_notice": None,
-                },
-            )
-
-        # 6a. Failed or rejected candidates are never served.
         return ResolutionResult(
             lang=lang,
             status="needs_review",
@@ -287,6 +265,7 @@ def resolve_scheme_language(
                 "status": "needs_review",
                 "rejected": is_rejected,
                 "source_hash": current_hash,
+                "candidate_validation_status": val_status,
                 "validation_errors": candidate.get("validation_errors") or [],
                 "machine_translated": False,
                 "machine_translation_note": None,

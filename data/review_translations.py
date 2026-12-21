@@ -70,8 +70,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "approve":
+        schemes = load_dataset_records(dataset=args.dataset, scheme_ids=[args.scheme_id])
+        if not schemes:
+            raise SystemExit(f"Scheme {args.scheme_id!r} not found in dataset {args.dataset!r}")
         res = approve_candidate(
-            scheme_id=args.scheme_id,
+            scheme=schemes[0],
             lang=args.lang,
             reviewer=args.reviewer,
             note=args.note,

@@ -36,3 +36,17 @@ export function GuestOnlyRoute({ children }: { children: ReactNode }) {
   }
   return <>{children}</>;
 }
+
+export function AdminRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <SessionCheckSpinner />;
+  if (!user) {
+    return <Navigate to="/admin/login" replace state={{ from: location }} />;
+  }
+  if (user.role !== "admin") {
+    return <Navigate to="/admin/login?forbidden=1" replace />;
+  }
+  return <>{children}</>;
+}

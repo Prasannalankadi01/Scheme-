@@ -1,20 +1,27 @@
 import type {
+  AdminDashboardData,
+  AdminScheme,
+  AdminSchemesResponse,
+  AnnouncementItem,
   ApplicationStatus,
   Attribution,
   AuthResponse,
   AuthUser,
   BrowseResponse,
+  DocumentStatus,
   Eligibility,
   ForgotPasswordResponse,
   Lang,
   LoginPayload,
   Profile,
   ProfileUpdatePayload,
+  PublicAnnouncement,
   SavedApplication,
   Scheme,
   ServerEvent,
   SignupPayload,
   Status,
+  StoredDocument,
   UploadedDocRecord,
 } from "../types";
 
@@ -137,13 +144,14 @@ export const api = {
     state?: string;
     category?: string;
     verification_status?: string;
+    include_central?: boolean;
     page?: number;
     page_size?: number;
   }) => {
     const query = new URLSearchParams();
     query.set("lang", params.lang ?? "en");
     Object.entries(params).forEach(([k, v]) => {
-      if (k !== "lang" && v !== undefined && v !== "") query.set(k, String(v));
+      if (k !== "lang" && v !== undefined && v !== "" && v !== false) query.set(k, String(v));
     });
     return json<BrowseResponse>(`/api/schemes/browse?${query.toString()}`);
   },
@@ -176,6 +184,107 @@ export const api = {
       body: form,
     });
   },
+  uploadDocument: (file: File, docTypeId: string, docLabel: string, schemeId?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("doc_type_id", docTypeId);
+    form.append("doc_label", docLabel);
+    if (schemeId) form.append("scheme_id", schemeId);
+    return json<StoredDocument>("/api/documents/upload", {
+      method: "POST",
+      body: form,
+    });
+  },
+  myDocuments: () => json<StoredDocument[]>("/api/documents"),
+  deleteDocument: (docId: number) =>
+    json<{ status: string; id: number }>(`/api/documents/${docId}`, { method: "DELETE" }),
+  documentFileUrl: (docId: number) => `/api/documents/${docId}/file`,
+  announcements: (lang: Lang = "en") =>
+    json<PublicAnnouncement[]>(`/api/announcements?lang=${lang}`),
+
+  // Admin Panel API
+  adminDashboard: () => json<AdminDashboardData>("/api/admin/dashboard"),
+  adminSchemes: (params: {
+    q?: string;
+    category?: string;
+    state?: string;
+    level?: string;
+    visibility?: "all" | "active" | "hidden";
+    page?: number;
+    page_size?: number;
+  }) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== "") query.set(k, String(v));
+    });
+    return json<AdminSchemesResponse>(`/api/admin/schemes?${query.toString()}`);
+  },
+  adminCreateScheme: (payload: Record<string, unknown>) =>
+    json<AdminScheme>("/api/admin/schemes", post(payload)),
+  adminUpdateScheme: (schemeId: string, payload: Record<string, unknown>) =>
+    json<AdminScheme>(`/api/admin/schemes/${encodeURIComponent(schemeId)}`, jsonReq("PUT", payload)),
+  adminSetSchemeVisibility: (schemeId: string, is_hidden: boolean) =>
+    json<{ scheme_id: string; is_hidden: boolean }>(
+      `/api/admin/schemes/${encodeURIComponent(schemeId)}/visibility`,
+      jsonReq("PATCH", { is_hidden }),
+    ),
+  adminDeleteScheme: (schemeId: string) =>
+    json<{ status: string; scheme_id: string }>(
+      `/api/admin/schemes/${encodeURIComponent(schemeId)}`,
+      { method: "DELETE" },
+    ),
+  adminUsers: (q?: string) =>
+    json<AuthUser[]>(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  adminUserDetail: (userId: number) =>
+    json<{ user: AuthUser; applications: SavedApplication[]; documents: StoredDocument[] }>(
+      `/api/admin/users/${userId}`,
+    ),
+  adminSetUserActive: (userId: number, is_active: boolean) =>
+    json<AuthUser>(`/api/admin/users/${userId}/block`, jsonReq("PATCH", { is_active })),
+  adminApplications: (params?: { q?: string; status?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.q) query.set("q", params.q);
+    if (params?.status) query.set("status", params.status);
+    const qs = query.toString();
+    return json<SavedApplication[]>(`/api/admin/applications${qs ? `?${qs}` : ""}`);
+  },
+  adminUpdateApplication: (applicationId: string, status: ApplicationStatus, admin_remark?: string) =>
+    json<SavedApplication>(
+      `/api/admin/applications/${encodeURIComponent(applicationId)}`,
+      jsonReq("PATCH", { status, admin_remark }),
+    ),
+  adminDocuments: (params?: { q?: string; status?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.q) query.set("q", params.q);
+    if (params?.status) query.set("status", params.status);
+    const qs = query.toString();
+    return json<StoredDocument[]>(`/api/admin/documents${qs ? `?${qs}` : ""}`);
+  },
+  adminReviewDocument: (docId: number, status: DocumentStatus, review_reason?: string) =>
+    json<StoredDocument>(
+      `/api/admin/documents/${docId}`,
+      jsonReq("PATCH", { status, review_reason }),
+    ),
+  adminAnnouncements: () => json<AnnouncementItem[]>("/api/admin/announcements"),
+  adminCreateAnnouncement: (payload: {
+    title_en: string;
+    title_te?: string | null;
+    body_en: string;
+    body_te?: string | null;
+    is_active: boolean;
+  }) => json<AnnouncementItem>("/api/admin/announcements", post(payload)),
+  adminUpdateAnnouncement: (
+    id: number,
+    payload: {
+      title_en: string;
+      title_te?: string | null;
+      body_en: string;
+      body_te?: string | null;
+      is_active: boolean;
+    },
+  ) => json<AnnouncementItem>(`/api/admin/announcements/${id}`, jsonReq("PUT", payload)),
+  adminDeleteAnnouncement: (id: number) =>
+    json<{ status: string; id: number }>(`/api/admin/announcements/${id}`, { method: "DELETE" }),
 
   // Authentication & user profile
   authMe: async (): Promise<AuthResponse> => {

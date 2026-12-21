@@ -22,6 +22,7 @@ def check_rule(rule: dict, profile: dict[str, Any]) -> dict:
         passed = bool(operator(value, rule["value"]))
     return {
         "rule_id": rule["id"],
+        "field": rule["field"],
         "condition": rule["condition"],
         "condition_te": rule.get("condition_te", rule["condition"]),
         "your_value": value,

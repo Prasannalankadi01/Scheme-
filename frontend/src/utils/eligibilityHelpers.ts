@@ -9,9 +9,63 @@ export interface ConditionComparison {
   outcome: "match" | "mismatch" | "unknown";
 }
 
+export type EligibilityOutcome = "likely_eligible" | "not_eligible" | "need_more_info";
+
+export interface MissingQuestion {
+  key: keyof Profile;
+  labelEn: string;
+  labelTe: string;
+  type: "number" | "text" | "select";
+  options?: { value: string; en: string; te: string }[];
+}
+
 export interface EligibilityAnalysis {
+  outcome: EligibilityOutcome;
   comparisons: ConditionComparison[];
-  missingProfileFields: { key: keyof Profile; labelEn: string; labelTe: string }[];
+  failedRules: ConditionComparison[];
+  missingProfileFields: MissingQuestion[];
+  allMissingCount: number;
+}
+
+const QUESTION_META: Partial<Record<keyof Profile, Omit<MissingQuestion, "key">>> = {
+  age: { labelEn: "Age (years)", labelTe: "వయస్సు (సంవత్సరాలు)", type: "number" },
+  state: { labelEn: "State / UT", labelTe: "రాష్ట్రం / కేంద్రపాలిత ప్రాంతం", type: "text" },
+  district: { labelEn: "District", labelTe: "జిల్లా", type: "text" },
+  occupation: { labelEn: "Occupation", labelTe: "వృత్తి", type: "text" },
+  annual_income: { labelEn: "Annual family income (Rs)", labelTe: "వార్షిక కుటుంబ ఆదాయం (రూ.)", type: "number" },
+  education: { labelEn: "Education level", labelTe: "విద్యా అర్హత", type: "text" },
+  category: {
+    labelEn: "Social category",
+    labelTe: "సామాజిక వర్గం",
+    type: "select",
+    options: [
+      { value: "General", en: "General", te: "జనరల్" },
+      { value: "OBC", en: "OBC", te: "OBC" },
+      { value: "SC", en: "SC", te: "SC" },
+      { value: "ST", en: "ST", te: "ST" },
+      { value: "EWS", en: "EWS", te: "EWS" },
+    ],
+  },
+  gender: {
+    labelEn: "Gender",
+    labelTe: "లింగం",
+    type: "select",
+    options: [
+      { value: "Female", en: "Female", te: "మహిళ" },
+      { value: "Male", en: "Male", te: "పురుషుడు" },
+      { value: "Other", en: "Other", te: "ఇతర" },
+    ],
+  },
+};
+
+const MAX_QUESTIONS = 5;
+
+function isProfileKey(k: string): k is keyof Profile {
+  return k in QUESTION_META;
+}
+
+function isMissingValue(value: unknown): boolean {
+  return value === null || value === undefined || value === "";
 }
 
 export function analyzeEligibility(
@@ -20,20 +74,25 @@ export function analyzeEligibility(
   eligibility: Eligibility | null,
 ): EligibilityAnalysis {
   const comparisons: ConditionComparison[] = [];
-  const missingMap = new Map<keyof Profile, { key: keyof Profile; labelEn: string; labelTe: string }>();
+  const missingMap = new Map<keyof Profile, MissingQuestion>();
 
-  const addMissing = (key: keyof Profile, labelEn: string, labelTe: string) => {
-    missingMap.set(key, { key, labelEn, labelTe });
+  const addMissing = (key: keyof Profile) => {
+    const meta = QUESTION_META[key];
+    if (!meta) return;
+    missingMap.set(key, { key, ...meta });
   };
 
   if (eligibility?.checks.length) {
     for (const c of eligibility.checks) {
+      if (c.passed === null && c.field && isProfileKey(c.field) && isMissingValue(profile[c.field])) {
+        addMissing(c.field);
+      }
       comparisons.push({
         id: c.rule_id,
         labelEn: c.condition,
         labelTe: c.condition_te || c.condition,
-        detailEn: c.passed === true ? "Matches your profile" : c.passed === false ? "Does not match your profile" : "Profile value missing or unverified rule",
-        detailTe: c.passed === true ? "మీ ప్రొఫైల్‌కు సరిపోతుంది" : c.passed === false ? "మీ ప్రొఫైల్‌కు సరిపోదు" : "ప్రొఫైల్ వివరం లేదు లేదా ధృవీకరించని నియమం",
+        detailEn: c.passed === true ? "Matches your answers" : c.passed === false ? "Does not match your answers" : "More information needed or rule not clearly stated",
+        detailTe: c.passed === true ? "మీ సమాధానాలకు సరిపోతుంది" : c.passed === false ? "మీ సమాధానాలకు సరిపోదు" : "మరింత సమాచారం అవసరం లేదా నియమం స్పష్టంగా లేదు",
         outcome: c.passed === true ? "match" : c.passed === false ? "mismatch" : "unknown",
       });
     }
@@ -46,13 +105,13 @@ export function analyzeEligibility(
     if (targetStates.length > 0 || (scheme.state && scheme.state !== "All India")) {
       const allowed = targetStates.length ? targetStates : [scheme.state];
       if (!profile.state) {
-        addMissing("state", "State / UT", "రాష్ట్రం / కేంద్రపాలిత ప్రాంతం");
+        addMissing("state");
         comparisons.push({
           id: "hint-state",
           labelEn: `Applicable region: ${allowed.join(", ")}`,
           labelTe: `వర్తించే ప్రాంతం: ${allowed.join(", ")}`,
-          detailEn: "State is missing in My Profile",
-          detailTe: "నా ప్రొఫైల్‌లో రాష్ట్రం నమోదు చేయలేదు",
+          detailEn: "State is missing in your profile",
+          detailTe: "మీ ప్రొఫైల్‌లో రాష్ట్రం నమోదు చేయలేదు",
           outcome: "unknown",
         });
       } else {
@@ -76,13 +135,13 @@ export function analyzeEligibility(
         ? `Age ${min} to ${max}`
         : hints.age_min != null ? `Age ${min}+` : `Age up to ${max}`;
       if (profile.age == null) {
-        addMissing("age", "Age", "వయస్సు");
+        addMissing("age");
         comparisons.push({
           id: "hint-age",
           labelEn: rangeEn,
           labelTe: rangeEn,
-          detailEn: "Age is missing in My Profile",
-          detailTe: "నా ప్రొఫైల్‌లో వయస్సు లేదు",
+          detailEn: "Age is missing in your profile",
+          detailTe: "మీ ప్రొఫైల్‌లో వయస్సు లేదు",
           outcome: "unknown",
         });
       } else {
@@ -102,13 +161,13 @@ export function analyzeEligibility(
     if (hints.income_max != null) {
       const cap = hints.income_max;
       if (profile.annual_income == null) {
-        addMissing("annual_income", "Annual family income", "వార్షిక కుటుంబ ఆదాయం");
+        addMissing("annual_income");
         comparisons.push({
           id: "hint-income",
           labelEn: `Annual income up to Rs ${cap.toLocaleString("en-IN")}`,
           labelTe: `వార్షిక ఆదాయం రూ. ${cap.toLocaleString("en-IN")} లోపు`,
-          detailEn: "Annual income is missing in My Profile",
-          detailTe: "నా ప్రొఫైల్‌లో వార్షిక ఆదాయం లేదు",
+          detailEn: "Annual income is missing in your profile",
+          detailTe: "మీ ప్రొఫైల్‌లో వార్షిక ఆదాయం లేదు",
           outcome: "unknown",
         });
       } else {
@@ -131,13 +190,13 @@ export function analyzeEligibility(
     // Gender check
     if (hints.gender && hints.gender.toLowerCase() !== "all") {
       if (!profile.gender) {
-        addMissing("gender", "Gender", "లింగం");
+        addMissing("gender");
         comparisons.push({
           id: "hint-gender",
           labelEn: `Gender: ${hints.gender}`,
           labelTe: `లింగం: ${hints.gender}`,
-          detailEn: "Gender is missing in My Profile",
-          detailTe: "నా ప్రొఫైల్‌లో లింగం లేదు",
+          detailEn: "Gender is missing in your profile",
+          detailTe: "మీ ప్రొఫైల్‌లో లింగం లేదు",
           outcome: "unknown",
         });
       } else {
@@ -156,13 +215,13 @@ export function analyzeEligibility(
     // Caste / Category check
     if (hints.caste && hints.caste.length > 0) {
       if (!profile.category) {
-        addMissing("category", "Category", "వర్గం");
+        addMissing("category");
         comparisons.push({
           id: "hint-caste",
           labelEn: `Eligible categories: ${hints.caste.join(", ")}`,
           labelTe: `అర్హమైన వర్గాలు: ${hints.caste.join(", ")}`,
-          detailEn: "Category is missing in My Profile",
-          detailTe: "నా ప్రొఫైల్‌లో వర్గం లేదు",
+          detailEn: "Category is missing in your profile",
+          detailTe: "మీ ప్రొఫైల్‌లో వర్గం లేదు",
           outcome: "unknown",
         });
       } else {
@@ -179,17 +238,25 @@ export function analyzeEligibility(
     }
   }
 
-  // Always check basic profile completeness so user knows what can be pre-filled
-  if (profile.age == null) addMissing("age", "Age", "వయస్సు");
-  if (!profile.state) addMissing("state", "State / UT", "రాష్ట్రం / కేంద్రపాలిత ప్రాంతం");
-  if (profile.annual_income == null) addMissing("annual_income", "Annual family income", "వార్షిక కుటుంబ ఆదాయం");
-  if (!profile.gender) addMissing("gender", "Gender", "లింగం");
-  if (!profile.category) addMissing("category", "Category", "వర్గం");
-  if (!profile.education) addMissing("education", "Education", "విద్య");
+  const failedRules = comparisons.filter((c) => c.outcome === "mismatch");
+  const hasUnknown = comparisons.some((c) => c.outcome === "unknown");
+  let outcome: EligibilityOutcome;
+  if (failedRules.length > 0) {
+    outcome = "not_eligible";
+  } else if (!comparisons.length || hasUnknown || scheme.verification_status === "needs_verification") {
+    // If rules are missing or unclear, never guess — always show "Need more information".
+    outcome = "need_more_info";
+  } else {
+    outcome = "likely_eligible";
+  }
 
+  const allMissing = Array.from(missingMap.values());
   return {
+    outcome,
     comparisons,
-    missingProfileFields: Array.from(missingMap.values()),
+    failedRules,
+    missingProfileFields: allMissing.slice(0, MAX_QUESTIONS),
+    allMissingCount: allMissing.length,
   };
 }
 
