@@ -7,7 +7,7 @@ import { useApp } from "../contexts/AppContext";
 import { api } from "../services/api";
 
 export default function Checklist() {
-  const { t, pick, uploads, setUploads } = useApp();
+  const { t, pickLocalized, uploads, setUploads } = useApp();
   const [params, setParams] = useSearchParams();
   const { scheme, options, query, setQuery, state, reload } = useSchemeSelection(params.get("scheme"));
   const [error, setError] = useState("");
@@ -77,7 +77,7 @@ export default function Checklist() {
               <motion.li layout key={d.id} className="flex flex-wrap items-center gap-3 py-3">
                 {uploads[d.id] ? <CheckCircle2 className="text-emerald-brand" /> : <Circle className="opacity-30" />}
                 <div className="mr-auto min-w-0">
-                  <p className="font-semibold">{pick(d, "name")}</p>
+                  <p className="font-semibold">{pickLocalized(d, "name")}</p>
                   <p className="truncate text-xs opacity-60">
                     {uploads[d.id] ? `${uploads[d.id]} · ${t("provided")}` : t("missing")}
                   </p>

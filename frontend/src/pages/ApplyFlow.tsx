@@ -32,7 +32,7 @@ const STEPS = [
 ] as const;
 
 export default function ApplyFlow() {
-  const { t, pick, translateText, profile, uploads, setUploads } = useApp();
+  const { t, pick, pickLocalized, profile, uploads, setUploads } = useApp();
   const [params, setParams] = useSearchParams();
   const requestedScheme = params.get("scheme");
   const { scheme, result, options, query, setQuery, state, reload } = useSchemeSelection(requestedScheme);
@@ -150,7 +150,7 @@ export default function ApplyFlow() {
     try {
       const uploadedDocs = scheme.documents.map((d) => ({
         id: d.id,
-        name: pick(d, "name"),
+        name: pickLocalized(d, "name"),
         filename: uploads[d.id] ?? null,
       }));
       const cleanForm: Record<string, unknown> = { ...form };
@@ -230,12 +230,12 @@ export default function ApplyFlow() {
           <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10 space-y-2">
             <p className="text-xs font-semibold text-saffron">{scheme.level} · {scheme.state}</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">{pick(scheme, "name")}</h2>
+              <h2 className="text-lg font-bold">{pickLocalized(scheme, "name")}</h2>
               <Badge status={effectiveEligibilityStatus} />
             </div>
-            <p className="text-sm opacity-75">{pick(scheme, "summary")}</p>
-            {pick(scheme, "benefit") && (
-              <p className="text-sm"><b>{t("benefit")}:</b> {pick(scheme, "benefit")}</p>
+            <p className="text-sm opacity-75">{pickLocalized(scheme, "summary")}</p>
+            {pickLocalized(scheme, "benefit") && (
+              <p className="text-sm"><b>{t("benefit")}:</b> {pickLocalized(scheme, "benefit")}</p>
             )}
           </div>
           <div className="flex justify-end">
@@ -252,7 +252,7 @@ export default function ApplyFlow() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-saffron">{scheme.level} · {scheme.state}</p>
-              <h2 className="text-xl font-bold">{pick(scheme, "name")}</h2>
+              <h2 className="text-xl font-bold">{pickLocalized(scheme, "name")}</h2>
             </div>
             <Badge status={effectiveEligibilityStatus} />
           </div>
@@ -289,7 +289,7 @@ export default function ApplyFlow() {
 
           {scheme.source_meta?.eligibility_text && (
             <div className="rounded-xl bg-slate-200/60 p-3 text-xs whitespace-pre-line dark:bg-white/5">
-              {translateText(scheme.source_meta.eligibility_text)}
+              {scheme.source_meta.eligibility_text}
             </div>
           )}
 
@@ -454,7 +454,7 @@ export default function ApplyFlow() {
                   <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
                     {uploads[d.id] ? <CheckCircle2 className="text-emerald-brand" /> : <Circle className="opacity-30" />}
                     <div className="mr-auto min-w-0">
-                      <p className="font-semibold">{pick(d, "name")}</p>
+                      <p className="font-semibold">{pickLocalized(d, "name")}</p>
                       <p className="truncate text-xs opacity-60">
                         {uploads[d.id] ? `${uploads[d.id]} · ${t("provided")}` : t("missing")}
                       </p>
@@ -510,7 +510,7 @@ export default function ApplyFlow() {
 
           <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold">{pick(scheme, "name")}</p>
+              <p className="font-bold">{pickLocalized(scheme, "name")}</p>
               <Badge status={effectiveEligibilityStatus} />
             </div>
             <p className="text-xs opacity-70">{scheme.level} · {scheme.state}</p>

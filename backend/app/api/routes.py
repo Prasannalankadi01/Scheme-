@@ -59,21 +59,26 @@ def _verification_status(scheme: dict) -> str:
     return scheme.get("verification_status", "demo" if scheme.get("demo") else "needs_verification")
 
 
-def _matches_query(scheme: dict, needle: str) -> bool:
-    meta = scheme.get("source_meta") or {}
-    haystack = " ".join(
-        str(part) for part in (
-            scheme.get("name", ""),
-            scheme.get("slug", ""),
-            scheme.get("summary", ""),
-            scheme.get("state", ""),
-            scheme.get("category", ""),
-            " ".join(scheme.get("categories", [])),
+def _matches_query(scheme: dict, needles: list[str], lang: str = "en") -> bool:
+    searchable_schemes = [scheme]
+    if lang != "en":
+        searchable_schemes.append(localize_scheme(scheme, lang))
+
+    haystack_parts = []
+    for searchable_scheme in searchable_schemes:
+        meta = searchable_scheme.get("source_meta") or {}
+        haystack_parts.extend((
+            searchable_scheme.get("name", ""),
+            searchable_scheme.get("slug", ""),
+            searchable_scheme.get("summary", ""),
+            searchable_scheme.get("state", ""),
+            searchable_scheme.get("category", ""),
+            " ".join(searchable_scheme.get("categories", [])),
             meta.get("ministry") or "",
             meta.get("department") or "",
-        )
-    ).lower()
-    return all(word in haystack for word in needle.split())
+        ))
+    haystack = " ".join(str(part) for part in haystack_parts).lower()
+    return any(all(word in haystack for word in needle.split()) for needle in needles)
 
 
 def _filter_schemes(
@@ -82,15 +87,17 @@ def _filter_schemes(
     category: str | None = None,
     level: str | None = None,
     verification_status: str | None = None,
+    lang: str = "en",
+    q_native: str | None = None,
 ) -> list[dict]:
-    needle = (q or "").strip().lower()
+    needles = [value.strip().lower() for value in (q, q_native) if value and value.strip()]
     return [
         s for s in load_schemes().values()
         if (not state or s["state"] == state)
         and (not category or s["category"] == category)
         and (not level or s["level"] == level)
         and (not verification_status or _verification_status(s) == verification_status)
-        and (not needle or _matches_query(s, needle))
+        and (not needles or _matches_query(s, needles, lang))
     ]
 
 
@@ -112,6 +119,7 @@ def attribution():
 @router.get("/schemes")
 def list_schemes(
     q: str | None = None,
+    q_native: str | None = None,
     state: str | None = None,
     category: str | None = None,
     level: str | None = None,
@@ -120,13 +128,14 @@ def list_schemes(
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
-    matched = _filter_schemes(q, state, category, level, verification_status)
+    matched = _filter_schemes(q, state, category, level, verification_status, lang, q_native)
     return [public(localize_scheme(s, lang), compact=True) for s in matched[offset:offset + limit]]
 
 
 @router.get("/schemes/browse")
 def browse_schemes(
     q: str | None = None,
+    q_native: str | None = None,
     state: str | None = None,
     category: str | None = None,
     level: str | None = None,
@@ -135,7 +144,7 @@ def browse_schemes(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=60),
 ):
-    matched = _filter_schemes(q, state, category, level, verification_status)
+    matched = _filter_schemes(q, state, category, level, verification_status, lang, q_native)
     total = len(matched)
     total_pages = max(1, math.ceil(total / page_size))
     safe_page = min(page, total_pages)
@@ -339,11 +348,11 @@ def download_application_pdf(
     )
 
 
-_TRANSLATION_CACHE: dict[tuple[str, str], str] = {}
+_TRANSLATION_CACHE: dict[tuple[str, str, str], str] = {}
 
 
-def _cache_key(lang: str, text: str) -> tuple[str, str]:
-    return (lang, hashlib.sha256(text.encode("utf-8")).hexdigest())
+def _cache_key(lang: str, text: str, source_lang: str = "en") -> tuple[str, str, str]:
+    return (source_lang, lang, hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 
 def _extract_json_array(raw: str, expected_len: int) -> list[str] | None:
@@ -368,7 +377,8 @@ def _extract_json_array(raw: str, expected_len: int) -> list[str] | None:
 @router.post("/translate")
 async def translate_texts(body: TranslateRequest):
     lang = body.target_language
-    if lang == "en":
+    source_lang = body.source_language or "en"
+    if lang == source_lang or (lang == "en" and body.source_language is None):
         return {"translations": body.texts}
 
     results: list[str | None] = []
@@ -379,7 +389,7 @@ async def translate_texts(body: TranslateRequest):
         if not text.strip():
             results.append(text)
             continue
-        cached = _TRANSLATION_CACHE.get(_cache_key(lang, text))
+        cached = _TRANSLATION_CACHE.get(_cache_key(lang, text, source_lang))
         if cached is not None:
             results.append(cached)
         else:
@@ -393,9 +403,12 @@ async def translate_texts(body: TranslateRequest):
         primary = get_llm()
         if primary is not None:
             language_name = LANGUAGE_NAMES.get(lang, "English")
+            source_language_name = LANGUAGE_NAMES.get(source_lang, "English")
             prompt = (
-                f"Translate each string in the JSON array below into {language_name} "
-                f"(native script). Keep government scheme names, acronyms (like PM-KISAN, "
+                f"Translate each string in the JSON array below from {source_language_name} "
+                f"into {language_name} "
+                "using the target language's usual script. Keep government scheme names, "
+                "acronyms (like PM-KISAN, "
                 "AICTE, BPL, UDID, PDF, Aadhaar), URLs, and numbers accurate. "
                 "Return ONLY a valid JSON array of translated strings in the exact same order "
                 f"and length ({len(uncached)} items).\n\n"
@@ -418,7 +431,7 @@ async def translate_texts(body: TranslateRequest):
                         if len(_TRANSLATION_CACHE) >= 10000:
                             _TRANSLATION_CACHE.clear()
                         for src, dst in zip(uncached, parsed):
-                            _TRANSLATION_CACHE[_cache_key(lang, src)] = dst
+                            _TRANSLATION_CACHE[_cache_key(lang, src, source_lang)] = dst
                             translated_map[src] = dst
                         break
                 except Exception as error:

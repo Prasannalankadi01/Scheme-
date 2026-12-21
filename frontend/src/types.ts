@@ -62,16 +62,13 @@ export interface Scheme {
   category: string;
   categories?: string[];
   name: string;
-  name_te?: string;
   summary: string;
-  summary_te?: string;
   benefit?: string;
-  benefit_te?: string;
   official_url: string | null;
   apply_url?: string | null;
   source_document: string;
-  documents: { id: string; name: string; name_te?: string }[];
-  steps: { title: string; title_te?: string; detail: string; detail_te?: string }[];
+  documents: { id: string; name: string }[];
+  steps: { title: string; detail: string }[];
   source_meta?: SchemeSourceMeta;
 }
 

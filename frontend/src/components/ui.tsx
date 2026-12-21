@@ -1,8 +1,9 @@
 import { animate, motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
-import { useCallback, useEffect, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useApp } from "../contexts/AppContext";
 import { api } from "../services/api";
 import type { Eligibility, Scheme, Status } from "../types";
+import { resolveSchemeSearchQuery } from "../utils/schemeSearch";
 
 export const stagger = { show: { transition: { staggerChildren: 0.08 } } };
 export const rise = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 } };
@@ -71,17 +72,28 @@ export function Badge({ status }: { status: Status }) {
 
 /** Loads a single selected scheme + searchable picker options without loading thousands at once. */
 export function useSchemeSelection(requestedId: string | null) {
-  const { profile } = useApp();
+  const { lang, profile } = useApp();
   const [scheme, setScheme] = useState<Scheme | null>(null);
   const [result, setResult] = useState<Eligibility | null>(null);
   const [options, setOptions] = useState<Scheme[]>([]);
   const [query, setQuery] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const activeRequest = ++requestId.current;
     setState("loading");
     try {
-      const browse = await api.browseSchemes({ q: query, page: 1, page_size: 20 });
+      const searchQuery = await resolveSchemeSearchQuery(query, lang);
+      if (activeRequest !== requestId.current) return;
+      const browse = await api.browseSchemes({
+        q: searchQuery,
+        q_native: lang === "en" ? undefined : query,
+        lang,
+        page: 1,
+        page_size: 20,
+      });
+      if (activeRequest !== requestId.current) return;
       setOptions(browse.items);
       const targetId = requestedId || browse.items[0]?.id;
       if (!targetId) {
@@ -91,20 +103,24 @@ export function useSchemeSelection(requestedId: string | null) {
         return;
       }
       const [detail, checks] = await Promise.all([
-        api.scheme(targetId),
+        api.scheme(targetId, lang),
         api.eligibility(profile, [targetId]),
       ]);
+      if (activeRequest !== requestId.current) return;
       setScheme(detail);
       setResult(checks[0] ?? null);
       setState("ready");
     } catch {
-      setState("error");
+      if (activeRequest === requestId.current) setState("error");
     }
-  }, [requestedId, query, profile]);
+  }, [lang, requestedId, query, profile]);
 
   useEffect(() => {
     const timer = setTimeout(load, query ? 200 : 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      requestId.current += 1;
+    };
   }, [load, query]);
 
   return { scheme, result, options, query, setQuery, state, reload: load };
@@ -123,7 +139,7 @@ export function SchemePicker({
   onQuery: (q: string) => void;
   onSelect: (id: string) => void;
 }) {
-  const { t, pick } = useApp();
+  const { t, pickLocalized } = useApp();
   const merged = options.some((o) => o.id === scheme.id) ? options : [scheme, ...options];
   return (
     <div className="mb-4 space-y-2">
@@ -140,7 +156,7 @@ export function SchemePicker({
         <select className="field mt-1" value={scheme.id} onChange={(e) => onSelect(e.target.value)}>
           {merged.map((s) => (
             <option key={s.id} value={s.id}>
-              {pick(s, "name")} ({s.level} · {s.state})
+              {pickLocalized(s, "name")} ({s.level} · {s.state})
             </option>
           ))}
         </select>

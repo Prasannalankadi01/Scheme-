@@ -171,6 +171,94 @@ def test_scheme_endpoints(client):
     assert client.post("/api/eligibility", json={"scheme_ids": []}).json() == []
 
 
+@pytest.mark.parametrize(("lang", "native_query"), [
+    ("en", "Farmer Support"),
+    ("te", "రైతు సహాయం"),
+    ("hi", "किसान सहायता"),
+    ("ta", "விவசாயி உதவி"),
+    ("kn", "ರೈತರ ಸಹಾಯ"),
+    ("ml", "കർഷക സഹായം"),
+    ("bn", "কৃষক সহায়তা"),
+    ("mr", "शेतकरी मदत"),
+    ("gu", "ખેડૂત સહાય"),
+    ("pa", "ਕਿਸਾਨ ਸਹਾਇਤਾ"),
+    ("or", "କୃଷକ ସହାୟତା"),
+    ("ur", "کسان کی مدد"),
+    ("as", "কৃষক সহায়তা"),
+])
+def test_scheme_search_matches_language_overlay_and_keeps_canonical_filters(
+    client, monkeypatch, lang, native_query
+):
+    from app.api import routes
+
+    scheme = {
+        "id": "farmer",
+        "name": "Farmer Support",
+        "slug": "farmer-support",
+        "summary": "Support for farmers",
+        "state": "Andhra Pradesh",
+        "category": "Agriculture",
+        "level": "State",
+        "verification_status": "verified",
+    }
+    other_scheme = {**scheme, "id": "other", "category": "Education"}
+    localized_names = {
+        "te": "రైతు సహాయం",
+        "hi": "किसान सहायता",
+        "ta": "விவசாயி உதவி",
+        "kn": "ರೈತರ ಸಹಾಯ",
+        "ml": "കർഷക സഹായം",
+        "bn": "কৃষক সহায়তা",
+        "mr": "शेतकरी मदत",
+        "gu": "ખેડૂત સહાય",
+        "pa": "ਕਿਸਾਨ ਸਹਾਇਤਾ",
+        "or": "କୃଷକ ସହାୟତା",
+        "ur": "کسان کی مدد",
+        "as": "কৃষক সহায়তা",
+    }
+    monkeypatch.setattr(routes, "load_schemes", lambda: {
+        scheme["id"]: scheme,
+        other_scheme["id"]: other_scheme,
+    })
+    monkeypatch.setattr(
+        routes,
+        "localize_scheme",
+        lambda item, target_lang: {
+            **item,
+            "name": localized_names.get(target_lang, item["name"]),
+        },
+    )
+
+    matches = routes._filter_schemes(
+        q=native_query,
+        category="Agriculture",
+        level="State",
+        verification_status="verified",
+        lang=lang,
+    )
+
+    assert [item["id"] for item in matches] == ["farmer"]
+    response = client.get(
+        "/api/schemes/browse",
+        params={
+            "q_native": native_query,
+            "lang": lang,
+            "state": "Andhra Pradesh",
+            "category": "Agriculture",
+            "level": "State",
+            "verification_status": "verified",
+        },
+    )
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["items"]] == ["farmer"]
+
+    # English searches still match the source fields with a non-English UI language.
+    assert [item["id"] for item in routes._filter_schemes(q="Farmer Support", lang="hi")] == [
+        "farmer",
+        "other",
+    ]
+
+
 def test_eligibility_api_sanitizes_inline_rule_translation(client, monkeypatch):
     from app.api import routes
 
@@ -446,6 +534,46 @@ def test_multilingual_assistant_and_translate_endpoint(client, monkeypatch):
         r = client.post("/api/translate", json={"texts": ["Hello"], "target_language": code})
         assert r.status_code == 200
         assert len(r.json()["translations"]) == 1
+
+
+def test_translate_native_search_query_to_english_and_cache_by_source(client, monkeypatch):
+    from types import SimpleNamespace
+    from app.api import routes
+
+    routes._TRANSLATION_CACHE.clear()
+    calls = []
+
+    class TranslatorLLM:
+        model = "test-translator"
+
+        async def ainvoke(self, prompt):
+            calls.append(prompt)
+            return SimpleNamespace(content='["Farmer Support"]')
+
+    monkeypatch.setattr(routes, "get_llm", lambda: TranslatorLLM())
+    monkeypatch.setattr(routes, "get_fallback_llms", lambda: [])
+
+    body = {
+        "texts": ["किसान सहायता"],
+        "source_language": "hi",
+        "target_language": "en",
+    }
+    response = client.post("/api/translate", json=body)
+    assert response.status_code == 200
+    assert response.json()["translations"] == ["Farmer Support"]
+    assert "from Hindi into English" in calls[0]
+
+    cached = client.post("/api/translate", json=body)
+    assert cached.json()["translations"] == ["Farmer Support"]
+    assert len(calls) == 1
+
+    other_source = {**body, "source_language": "te"}
+    client.post("/api/translate", json=other_source)
+    assert len(calls) == 2
+
+    # Existing calls without a source language keep English as an identity target.
+    unchanged = client.post("/api/translate", json={"texts": ["hello"], "target_language": "en"})
+    assert unchanged.json()["translations"] == ["hello"]
 
 
 def test_catalog_language_query_validation_and_backward_compatibility(client):

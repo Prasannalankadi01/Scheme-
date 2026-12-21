@@ -4,9 +4,11 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AgentGraph from "../components/AgentGraph";
 import { useApp } from "../contexts/AppContext";
+import { translateKey } from "../i18n";
 import { getLanguageMeta } from "../languages";
 import { api } from "../services/api";
 import type { Message, ServerEvent } from "../types";
+import { resolveSchemeSearchQuery } from "../utils/schemeSearch";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Recognition: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
@@ -81,8 +83,15 @@ export default function Assistant() {
   const abort = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const recognition = useRef<{ stop: () => void } | null>(null);
+  const applyBrowseRequest = useRef(0);
+  const selectedLang = useRef(lang);
+  selectedLang.current = lang;
 
-  useEffect(() => () => { abort.current?.abort(); recognition.current?.stop(); }, []);
+  useEffect(() => () => {
+    applyBrowseRequest.current += 1;
+    abort.current?.abort();
+    recognition.current?.stop();
+  }, []);
   useEffect(() => { if (busy) end.current?.scrollIntoView({ block: "nearest" }); }, [messages, busy]);
 
   const update = (change: (last: Message) => Message) =>
@@ -97,9 +106,40 @@ export default function Assistant() {
     const applyMatch = message.match(/^(?:apply(?:\s+(?:for|to))?|దరఖాస్తు(?:\s+చేయండి)?)\s+(.+)$/i);
     if (applyMatch) {
       const targetQuery = applyMatch[1].trim();
+      const requestId = ++applyBrowseRequest.current;
+      let requestLang = lang;
       setBusy(true);
       try {
-        const res = await api.browseSchemes({ q: targetQuery, page: 1, page_size: 5 });
+        let query = await resolveSchemeSearchQuery(targetQuery, requestLang);
+        if (requestId !== applyBrowseRequest.current) return;
+        const translatedLang = selectedLang.current;
+        if (translatedLang !== requestLang) {
+          requestLang = translatedLang;
+          query = await resolveSchemeSearchQuery(targetQuery, requestLang);
+          if (requestId !== applyBrowseRequest.current || requestLang !== selectedLang.current) return;
+        }
+        let res = await api.browseSchemes({
+          q: query,
+          q_native: requestLang === "en" ? undefined : targetQuery,
+          lang: requestLang,
+          page: 1,
+          page_size: 5,
+        });
+        const latestLang = selectedLang.current;
+        if (latestLang !== requestLang) {
+          requestLang = latestLang;
+          query = await resolveSchemeSearchQuery(targetQuery, requestLang);
+          if (requestId !== applyBrowseRequest.current || requestLang !== selectedLang.current) return;
+          res = await api.browseSchemes({
+            q: query,
+            q_native: requestLang === "en" ? undefined : targetQuery,
+            lang: requestLang,
+            page: 1,
+            page_size: 5,
+          });
+        }
+        if (requestId !== applyBrowseRequest.current || requestLang !== selectedLang.current) return;
+
         const picked = res.items[0];
         if (picked) {
           setMessages((all) => [
@@ -107,7 +147,7 @@ export default function Assistant() {
             { role: "user", text: message },
             {
               role: "assistant",
-              text: `${t("assistantApplyReply")} ${picked.name}`,
+              text: `${translateKey(requestLang, "assistantApplyReply")} ${picked.name}`,
               schemeIds: [picked.id],
             },
           ]);
@@ -116,12 +156,14 @@ export default function Assistant() {
           setMessages((all) => [
             ...all,
             { role: "user", text: message },
-            { role: "assistant", text: t("assistantApplyNotFound") },
+            { role: "assistant", text: translateKey(requestLang, "assistantApplyNotFound") },
           ]);
           navigate("/apply-flow");
         }
       } catch {
-        setNotice(t("retry"));
+        if (requestId === applyBrowseRequest.current) {
+          setNotice(translateKey(selectedLang.current, "retry"));
+        }
       } finally {
         setBusy(false);
       }

@@ -6,7 +6,7 @@ import { useApp } from "../contexts/AppContext";
 import { resolvePortalLinks } from "../utils/portalLinks";
 
 export default function Guide() {
-  const { t, pick } = useApp();
+  const { t, pick, pickLocalized } = useApp();
   const [params, setParams] = useSearchParams();
   const { scheme, result, options, query, setQuery, state, reload } = useSchemeSelection(params.get("scheme"));
 
@@ -40,12 +40,12 @@ export default function Guide() {
       <section className="glass p-5">
         <p className="mb-1 text-xs font-semibold text-saffron">{scheme.level} · {scheme.state}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold">{pick(scheme, "name")}</h1>
+          <h1 className="text-xl font-bold">{pickLocalized(scheme, "name")}</h1>
           <Badge status={result?.status ?? "needs_verification"} />
         </div>
-        <p className="mt-2 opacity-75">{pick(scheme, "summary")}</p>
-        {pick(scheme, "benefit") && (
-          <p className="mt-2 text-sm"><b>{t("benefit")}:</b> {pick(scheme, "benefit")}</p>
+        <p className="mt-2 opacity-75">{pickLocalized(scheme, "summary")}</p>
+        {pickLocalized(scheme, "benefit") && (
+          <p className="mt-2 text-sm"><b>{t("benefit")}:</b> {pickLocalized(scheme, "benefit")}</p>
         )}
 
         <h2 className="mt-4 mb-2 font-bold">{t("conditions")}</h2>
@@ -56,7 +56,7 @@ export default function Guide() {
                 {c.passed === null ? <HelpCircle size={18} className="shrink-0 text-amber-500" />
                   : c.passed ? <Check size={18} className="shrink-0 text-emerald-brand" />
                   : <X size={18} className="shrink-0 text-rose-500" />}
-                <span>{pick({ condition: c.condition, condition_te: c.condition_te }, "condition")}
+                <span>{pick({ condition: c.condition }, "condition")}
                   <span className="block text-xs opacity-50">{c.source_document}, p. {c.source_page}</span>
                 </span>
               </li>
@@ -69,7 +69,7 @@ export default function Guide() {
         <h2 className="mt-4 mb-2 font-bold">{t("checklist")}</h2>
         {scheme.documents.length ? (
           <ul className="list-inside list-disc text-sm">
-            {scheme.documents.map((d) => <li key={d.id}>{pick(d, "name")}</li>)}
+            {scheme.documents.map((d) => <li key={d.id}>{pickLocalized(d, "name")}</li>)}
           </ul>
         ) : (
           <p className="text-sm opacity-75">{t("noDocsListed")}</p>
@@ -94,8 +94,8 @@ export default function Guide() {
                 )}
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-saffron font-bold text-navy">{i + 1}</span>
                 <div>
-                  <p className="font-semibold">{pick(step, "title")}</p>
-                  <p className="text-sm opacity-70">{pick(step, "detail")}</p>
+                  <p className="font-semibold">{step.title}</p>
+                  <p className="text-sm opacity-70">{step.detail}</p>
                 </div>
               </motion.li>
             ))}

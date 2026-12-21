@@ -126,10 +126,13 @@ const post = (body: unknown): RequestInit => jsonReq("POST", body);
 export const api = {
   health: () => json<{ mode: "demo" | "gemini"; schemes: number; demo_mode?: boolean }>("/api/health"),
   attribution: () => json<Attribution>("/api/attribution"),
-  schemes: () => json<Scheme[]>("/api/schemes"),
-  scheme: (id: string) => json<Scheme>(`/api/schemes/${encodeURIComponent(id)}`),
+  schemes: (lang: Lang = "en") => json<Scheme[]>(`/api/schemes?lang=${lang}`),
+  scheme: (id: string, lang: Lang = "en") =>
+    json<Scheme>(`/api/schemes/${encodeURIComponent(id)}?lang=${lang}`),
   browseSchemes: (params: {
+    lang?: Lang;
     q?: string;
+    q_native?: string;
     level?: string;
     state?: string;
     category?: string;
@@ -138,8 +141,9 @@ export const api = {
     page_size?: number;
   }) => {
     const query = new URLSearchParams();
+    query.set("lang", params.lang ?? "en");
     Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== "") query.set(k, String(v));
+      if (k !== "lang" && v !== undefined && v !== "") query.set(k, String(v));
     });
     return json<BrowseResponse>(`/api/schemes/browse?${query.toString()}`);
   },
@@ -159,8 +163,11 @@ export const api = {
     ),
   applicationPdfUrl: (applicationId: string) =>
     `/api/applications/${encodeURIComponent(applicationId)}/pdf`,
-  translate: (texts: string[], target_language: Lang) =>
-    json<{ translations: string[] }>("/api/translate", post({ texts, target_language })),
+  translate: (texts: string[], target_language: Lang, source_language?: Lang) =>
+    json<{ translations: string[] }>(
+      "/api/translate",
+      post({ texts, target_language, ...(source_language ? { source_language } : {}) }),
+    ),
   validateDocument: (file: File) => {
     const form = new FormData();
     form.append("file", file);

@@ -13,13 +13,14 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Badge, LoadState, TiltCard, stagger } from "../components/ui";
 import { useApp } from "../contexts/AppContext";
 import { api } from "../services/api";
 import type { CatalogFacets, Eligibility, Scheme } from "../types";
 import { resolvePortalLinks } from "../utils/portalLinks";
+import { resolveSchemeSearchQuery } from "../utils/schemeSearch";
 
 const PAGE_SIZE = 24;
 
@@ -44,7 +45,7 @@ const levelStyle = (level: string) => {
 };
 
 export default function Schemes() {
-  const { t, pick, profile } = useApp();
+  const { t, lang, pickLocalized, profile } = useApp();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get("q") ?? "");
   const [filter, setFilter] = useState({
@@ -67,12 +68,18 @@ export default function Schemes() {
   });
   const [results, setResults] = useState<Record<string, Eligibility>>({});
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const activeRequest = ++requestId.current;
     setState("loading");
     try {
+      const query = await resolveSchemeSearchQuery(search, lang);
+      if (activeRequest !== requestId.current) return;
       const data = await api.browseSchemes({
-        q: search,
+        lang,
+        q: query,
+        q_native: lang === "en" ? undefined : search,
         level: filter.level,
         state: filter.state,
         category: filter.category,
@@ -80,25 +87,30 @@ export default function Schemes() {
         page,
         page_size: PAGE_SIZE,
       });
+      if (activeRequest !== requestId.current) return;
       setItems(data.items);
       setTotal(data.total);
       setTotalPages(data.total_pages);
       setFacets(data.facets);
       if (data.items.length) {
         const checks = await api.eligibility(profile, data.items.map((s) => s.id));
+        if (activeRequest !== requestId.current) return;
         setResults(Object.fromEntries(checks.map((c) => [c.scheme_id, c])));
       } else {
         setResults({});
       }
       setState("ready");
     } catch {
-      setState("error");
+      if (activeRequest === requestId.current) setState("error");
     }
-  }, [search, filter, page, profile]);
+  }, [lang, search, filter, page, profile]);
 
   useEffect(() => {
     const timer = setTimeout(load, search ? 200 : 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      requestId.current += 1;
+    };
   }, [load, search]);
 
   const setFilterKey = (key: keyof typeof filter, value: string) => {
@@ -210,16 +222,16 @@ export default function Schemes() {
                         <span className="text-slate-600 dark:text-slate-300">{s.state}</span>
                         <span className="text-saffron">· {formatCategory(s.category)}</span>
                       </div>
-                      <h2 className="line-clamp-3 break-words font-bold">{pick(s, "name")}</h2>
+                      <h2 className="line-clamp-3 break-words font-bold">{pickLocalized(s, "name")}</h2>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge status={badgeStatus} />
                   </div>
-                  <p className="line-clamp-3 break-words text-sm text-slate-600 dark:text-slate-300">{pick(s, "summary")}</p>
-                  {pick(s, "benefit") && (
+                  <p className="line-clamp-3 break-words text-sm text-slate-600 dark:text-slate-300">{pickLocalized(s, "summary")}</p>
+                  {pickLocalized(s, "benefit") && (
                     <p className="line-clamp-2 break-words rounded-lg bg-india-green/5 p-2 text-sm dark:bg-white/5">
-                      <b>{t("benefit")}:</b> {pick(s, "benefit")}
+                      <b>{t("benefit")}:</b> {pickLocalized(s, "benefit")}
                     </p>
                   )}
                   <p className="flex items-center gap-1 text-xs opacity-60">

@@ -26,6 +26,7 @@ class AssistantRequest(BaseModel):
 class TranslateRequest(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=100)
     target_language: LangCode
+    source_language: LangCode | None = None
 
 
 class EligibilityRequest(BaseModel):

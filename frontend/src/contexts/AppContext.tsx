@@ -224,7 +224,7 @@ function useAppState() {
 
   const t = (key: Key) => translateKey(lang, key);
 
-  /** Picks a native field (e.g. name_te) if bundled, else translates on demand and caches. */
+  /** Picks a local language-suffixed field, else translates UI text on demand and caches. */
   const pick = <T extends object>(item: T, field: keyof T & string): string => {
     const record = item as Record<string, unknown>;
     const localized = record[`${field}_${lang}`];
@@ -232,6 +232,11 @@ function useAppState() {
     const base = String(record[field] || "");
     if (!base || lang === "en") return base;
     return translateText(base);
+  };
+
+  const pickLocalized = <T extends object>(item: T, field: keyof T & string): string => {
+    const value = (item as Record<string, unknown>)[field];
+    return typeof value === "string" ? value : "";
   };
 
   return {
@@ -252,6 +257,7 @@ function useAppState() {
     setUploads,
     t,
     pick,
+    pickLocalized,
     translateText,
   };
 }
